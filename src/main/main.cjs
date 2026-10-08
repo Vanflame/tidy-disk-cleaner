@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, Notification } = require('electron');
 const { execFile } = require('child_process');
 const fs = require('fs');
 const fsp = require('fs/promises');
@@ -175,6 +175,96 @@ function driveInfo() {
 }
 
 // ---------------------------------------------------------------------------
+// Settings, scheduler and floating quick-clean widget
+// ---------------------------------------------------------------------------
+const DEFAULT_SETTINGS = {
+  scheduleEnabled: false,
+  scheduleTime: '09:00',
+  notifications: true,
+  floatingButton: false,
+  floatPos: null,
+  lastScheduledRun: null,
+};
+let settings = { ...DEFAULT_SETTINGS };
+
+const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
+
+function loadSettings() {
+  try {
+    settings = { ...DEFAULT_SETTINGS, ...JSON.parse(fs.readFileSync(settingsFile(), 'utf8')) };
+  } catch { /* first run */ }
+}
+
+function saveSettings() {
+  try { fs.writeFileSync(settingsFile(), JSON.stringify(settings, null, 2)); } catch { /* best effort */ }
+}
+
+function notify(title, body) {
+  if (!settings.notifications || !Notification.isSupported()) return;
+  new Notification({ title, body }).show();
+}
+
+// One-tap clean: every non-review category except actions (hibernate) which
+// change system state and should always be an explicit choice.
+const safeCategories = () => CATEGORIES.filter((c) => !c.review && c.mode !== 'action');
+
+async function quickClean() {
+  let freed = 0;
+  for (const cat of safeCategories()) freed += (await cleanCategory(cat)).freed;
+  return freed;
+}
+
+// Daily scheduler: fires when local time reaches scheduleTime, once per day.
+setInterval(async () => {
+  if (!settings.scheduleEnabled || !app.isReady()) return;
+  const now = new Date();
+  const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  const today = now.toDateString();
+  if (hhmm !== settings.scheduleTime || settings.lastScheduledRun === today) return;
+  settings.lastScheduledRun = today;
+  saveSettings();
+  const freed = await quickClean();
+  notify('Tidy: scheduled cleanup done', `Freed ${(freed / 1024 ** 3).toFixed(1)} GB of junk.`);
+}, 30000);
+
+let floatWin;
+
+function createFloat() {
+  floatWin = new BrowserWindow({
+    width: 92,
+    height: 104,
+    frame: false,
+    transparent: true,
+    alwaysOnTop: true,
+    resizable: false,
+    skipTaskbar: true,
+    hasShadow: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'float-preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  });
+  if (settings.floatPos) floatWin.setPosition(settings.floatPos.x, settings.floatPos.y);
+  floatWin.setAlwaysOnTop(true, 'screen-saver');
+  floatWin.loadFile(path.join(__dirname, 'float.html'));
+  floatWin.on('moved', () => {
+    if (!floatWin) return;
+    const [x, y] = floatWin.getPosition();
+    settings.floatPos = { x, y };
+    saveSettings();
+  });
+  floatWin.on('closed', () => { floatWin = null; });
+}
+
+function setFloating(on) {
+  settings.floatingButton = on;
+  saveSettings();
+  if (on && !floatWin) createFloat();
+  if (!on && floatWin) floatWin.close();
+}
+
+// ---------------------------------------------------------------------------
 // Electron bootstrap
 // ---------------------------------------------------------------------------
 let win;
@@ -236,8 +326,36 @@ app.whenReady().then(() => {
     shell.openPath(target);
     return true;
   });
+  ipcMain.handle('get-settings', () => {
+    const { floatPos, lastScheduledRun, ...public_ } = settings;
+    return public_;
+  });
+  ipcMain.handle('set-settings', (_e, patch) => {
+    if (typeof patch !== 'object' || !patch) return settings;
+    if ('scheduleEnabled' in patch) settings.scheduleEnabled = !!patch.scheduleEnabled;
+    if ('scheduleTime' in patch && /^\d{2}:\d{2}$/.test(patch.scheduleTime)) settings.scheduleTime = patch.scheduleTime;
+    if ('notifications' in patch) settings.notifications = !!patch.notifications;
+    if ('floatingButton' in patch) setFloating(!!patch.floatingButton);
+    saveSettings();
+    const { floatPos, lastScheduledRun, ...public_ } = settings;
+    return public_;
+  });
+  ipcMain.handle('quick-clean', async () => {
+    const freed = await quickClean();
+    win?.webContents.send('quick-clean-done', freed);
+    return { freed };
+  });
+  ipcMain.on('float-clean', async () => {
+    floatWin?.webContents.send('float-state', 'cleaning');
+    const freed = await quickClean();
+    win?.webContents.send('quick-clean-done', freed);
+    floatWin?.webContents.send('float-state', { freed });
+    notify('Tidy: quick clean done', `Freed ${(freed / 1024 ** 3).toFixed(1)} GB of junk.`);
+  });
 
+  loadSettings();
   createWindow();
+  if (settings.floatingButton) createFloat();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });

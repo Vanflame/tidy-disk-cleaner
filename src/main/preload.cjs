@@ -13,4 +13,12 @@ contextBridge.exposeInMainWorld('cleaner', {
     ipcRenderer.on('scan-progress', handler);
     return () => ipcRenderer.removeListener('scan-progress', handler);
   },
+  getSettings: () => ipcRenderer.invoke('get-settings'),
+  setSettings: (patch) => ipcRenderer.invoke('set-settings', patch),
+  quickClean: () => ipcRenderer.invoke('quick-clean'),
+  onQuickCleanDone: (cb) => {
+    const handler = (_e, freed) => cb(freed);
+    ipcRenderer.on('quick-clean-done', handler);
+    return () => ipcRenderer.removeListener('quick-clean-done', handler);
+  },
 });

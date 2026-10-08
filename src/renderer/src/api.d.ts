@@ -21,6 +21,13 @@ export interface CleanResult {
   error: string | null;
 }
 
+export interface CleanerSettings {
+  scheduleEnabled: boolean;
+  scheduleTime: string;
+  notifications: boolean;
+  floatingButton: boolean;
+}
+
 declare global {
   interface Window {
     cleaner: {
@@ -32,6 +39,10 @@ declare global {
       revealPath: (p: string) => Promise<boolean>;
       revealCategory: (id: string) => Promise<boolean>;
       onScanProgress: (cb: (d: { id: string; result: ScanResult }) => void) => () => void;
+      getSettings: () => Promise<CleanerSettings>;
+      setSettings: (patch: Partial<CleanerSettings>) => Promise<CleanerSettings>;
+      quickClean: () => Promise<{ freed: number }>;
+      onQuickCleanDone: (cb: (freed: number) => void) => () => void;
     };
   }
 }
