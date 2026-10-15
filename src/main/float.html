@@ -1,0 +1,61 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  * { margin: 0; box-sizing: border-box; }
+  html, body { height: 100%; background: transparent; overflow: hidden; user-select: none; }
+  body {
+    display: grid; place-items: center;
+    font-family: 'Segoe UI Variable', 'Inter', sans-serif;
+  }
+  #fab {
+    width: 72px; height: 72px; border-radius: 50%;
+    background: #17171a; border: 1px solid rgba(255,255,255,.09);
+    box-shadow: 0 12px 32px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.06);
+    display: grid; place-items: center; cursor: pointer;
+    -webkit-app-region: drag;
+    transition: transform .15s ease-out, box-shadow .15s ease-out;
+  }
+  #fab:hover { transform: translateY(-2px) scale(1.04); }
+  #fab:active { transform: scale(.94); }
+  #fab svg { -webkit-app-region: no-drag; pointer-events: none; }
+  #fab.busy svg { animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #label {
+    position: absolute; bottom: 0; left: 0; right: 0;
+    text-align: center; font-size: 10px; color: #b8e830;
+    text-shadow: 0 1px 4px #000; font-variant-numeric: tabular-nums;
+    height: 14px; line-height: 14px;
+  }
+</style>
+</head>
+<body>
+  <div id="fab" title="Tidy: one-tap clean">
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#b8e830" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+    </svg>
+  </div>
+  <div id="label"></div>
+  <script>
+    const fab = document.getElementById('fab');
+    const label = document.getElementById('label');
+    let busy = false;
+    fab.addEventListener('click', () => {
+      if (busy) return;
+      busy = true;
+      fab.classList.add('busy');
+      label.textContent = '...';
+      window.floatApi.clean();
+    });
+    window.floatApi.onState((s) => {
+      if (s === 'cleaning') return;
+      busy = false;
+      fab.classList.remove('busy');
+      const gb = s.freed / 1024 ** 3;
+      label.textContent = gb >= 0.1 ? `+${gb.toFixed(1)} GB` : s.freed > 0 ? `+${Math.round(s.freed / 1024 ** 2)} MB` : 'clean';
+      setTimeout(() => { label.textContent = ''; }, 4000);
+    });
+  </script>
+</body>
+</html>
