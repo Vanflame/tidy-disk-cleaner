@@ -1,13 +1,14 @@
-import { Activity, LayoutGrid, ShieldAlert, Sparkles, Zap } from 'lucide-react';
+import { Activity, LayoutGrid, Settings2, ShieldAlert, Sparkles, Zap } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
-export type View = 'overview' | 'cleanup' | 'review' | 'activity';
+export type View = 'overview' | 'cleanup' | 'review' | 'activity' | 'settings';
 
 const NAV: { id: View; label: string; icon: LucideIcon }[] = [
   { id: 'overview', label: 'Overview', icon: LayoutGrid },
   { id: 'cleanup', label: 'Safe cleanup', icon: Sparkles },
   { id: 'review', label: 'Needs review', icon: ShieldAlert },
   { id: 'activity', label: 'Activity', icon: Activity },
+  { id: 'settings', label: 'Automation', icon: Settings2 },
 ];
 
 interface Props {

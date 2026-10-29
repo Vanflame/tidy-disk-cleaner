@@ -7,6 +7,7 @@ import { BarChart, Donut } from './components/Charts';
 import CleanupTable from './components/CleanupTable';
 import ScanBar from './components/ScanBar';
 import ReviewModal from './components/ReviewModal';
+import Settings from './components/Settings';
 
 interface LogEntry { at: number; text: string; bytes: number }
 
@@ -68,8 +69,13 @@ export default function App() {
       setScans((s) => ({ ...s, [id]: result }));
       setDone((d) => new Set(d).add(id));
     });
+    const offQuick = window.cleaner.onQuickCleanDone((freed) => {
+      setFreedTotal((t) => t + freed);
+      setToast(`Quick clean: freed ${fmt(freed)}`);
+      refreshDrive();
+    });
     if (!started.current) { started.current = true; scanAll(); }
-    return off;
+    return () => { off(); offQuick(); };
   }, [refreshDrive, scanAll]);
 
   useEffect(() => {
@@ -131,7 +137,7 @@ export default function App() {
     />
   );
 
-  const titles: Record<View, string> = { overview: 'Overview', cleanup: 'Safe cleanup', review: 'Needs review', activity: 'Activity' };
+  const titles: Record<View, string> = { overview: 'Overview', cleanup: 'Safe cleanup', review: 'Needs review', activity: 'Activity', settings: 'Automation' };
 
   return (
     <div className="flex h-full">
@@ -153,7 +159,7 @@ export default function App() {
 
         <div className="flex-1 overflow-y-auto px-8 pb-8">
           <div className="mx-auto flex max-w-[1080px] flex-col gap-5">
-            {view !== 'activity' && (
+            {view !== 'activity' && view !== 'settings' && (
               <ScanBar
                 scanning={scanning} done={done.size} total={cats.length} lastScan={lastScan}
                 waiting={cats.filter((c) => !done.has(c.id)).map((c) => c.name)}
@@ -188,6 +194,7 @@ export default function App() {
 
             {view === 'cleanup' && table('safe')}
             {view === 'review' && table('review')}
+            {view === 'settings' && <Settings onToast={setToast} />}
 
             {view === 'activity' && (
               <section className="panel p-6">
