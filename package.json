@@ -34,6 +34,12 @@
       "dist/renderer/**/*",
       "src/main/**/*"
     ],
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "allowElevation": true
+    },
     "win": {
       "target": "nsis"
     },
