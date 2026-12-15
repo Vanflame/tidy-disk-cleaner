@@ -150,7 +150,7 @@ body {
 /* Table rows */
 .row {
   display: grid;
-  grid-template-columns: minmax(0, 2.4fr) 96px 110px 110px 112px;
+  grid-template-columns: minmax(0, 2.4fr) 80px 100px 110px 156px;
   align-items: center;
   gap: 12px;
   padding: 0 8px;

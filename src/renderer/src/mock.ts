@@ -28,7 +28,8 @@ export function installMock() {
       return out;
     },
     cleanCategory: async () => { await wait(600); return { freed: 1e9, error: null }; },
-    openPath: async () => '',
+    revealPath: async () => true,
+    revealCategory: async () => true,
     onScanProgress: (cb: any) => { listeners.add(cb); return () => listeners.delete(cb); },
   };
 }

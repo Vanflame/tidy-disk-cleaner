@@ -29,7 +29,8 @@ declare global {
       scanCategory: (id: string) => Promise<ScanResult>;
       scanAll: () => Promise<Record<string, ScanResult>>;
       cleanCategory: (id: string, onlyPaths?: string[]) => Promise<CleanResult>;
-      openPath: (p: string) => Promise<string>;
+      revealPath: (p: string) => Promise<boolean>;
+      revealCategory: (id: string) => Promise<boolean>;
       onScanProgress: (cb: (d: { id: string; result: ScanResult }) => void) => () => void;
     };
   }

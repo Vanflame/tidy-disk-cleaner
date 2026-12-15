@@ -224,7 +224,18 @@ app.whenReady().then(() => {
     const cat = CATEGORIES.find((c) => c.id === id);
     return cat ? cleanCategory(cat, onlyPaths) : { freed: 0, error: 'unknown category' };
   });
-  ipcMain.handle('open-path', (_e, p) => shell.openPath(p));
+  ipcMain.handle('reveal-path', (_e, p) => {
+    if (typeof p !== 'string' || !fs.existsSync(p)) return false;
+    shell.showItemInFolder(p);
+    return true;
+  });
+  ipcMain.handle('reveal-category', (_e, id) => {
+    const cat = CATEGORIES.find((c) => c.id === id);
+    const target = (cat?.paths || []).find((p) => fs.existsSync(p));
+    if (!target) return false;
+    shell.openPath(target);
+    return true;
+  });
 
   createWindow();
   app.on('activate', () => {

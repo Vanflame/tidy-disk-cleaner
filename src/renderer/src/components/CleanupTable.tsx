@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ArrowDownWideNarrow, Loader2, Search } from 'lucide-react';
+import { ArrowDownWideNarrow, FolderOpen, Loader2, Search } from 'lucide-react';
 import type { CategoryMeta, ScanResult } from '../api.d';
 import { fmt, ICONS } from '../lib';
 
@@ -90,7 +90,17 @@ export default function CleanupTable({ cats, scans, scanning, cleaningId, lock, 
                 : res.bytes > 1e9 ? <span className="pill pill-bad">Large</span>
                 : <span className="pill pill-warn">Reclaimable</span>}
             </span>
-            <span className="flex justify-end">
+            <span className="flex items-center justify-end gap-1.5">
+              {c.mode !== 'action' && (
+                <button
+                  className="btn btn-ghost btn-sm row-action !w-[30px] !px-0"
+                  title="Reveal in Explorer"
+                  aria-label={`Reveal ${c.name} in Explorer`}
+                  onClick={() => window.cleaner.revealCategory(c.id)}
+                >
+                  <FolderOpen size={14} />
+                </button>
+              )}
               {c.review ? (
                 <button className="btn btn-ghost btn-sm row-action" disabled={!res || res.items.length === 0} onClick={() => onReview(c)}>
                   Review{res ? ` (${res.items.length})` : ''}

@@ -6,7 +6,8 @@ contextBridge.exposeInMainWorld('cleaner', {
   scanCategory: (id) => ipcRenderer.invoke('scan-category', id),
   scanAll: () => ipcRenderer.invoke('scan-all'),
   cleanCategory: (id, onlyPaths) => ipcRenderer.invoke('clean-category', id, onlyPaths),
-  openPath: (p) => ipcRenderer.invoke('open-path', p),
+  revealPath: (p) => ipcRenderer.invoke('reveal-path', p),
+  revealCategory: (id) => ipcRenderer.invoke('reveal-category', id),
   onScanProgress: (cb) => {
     const handler = (_e, data) => cb(data);
     ipcRenderer.on('scan-progress', handler);

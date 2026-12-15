@@ -84,6 +84,7 @@ border. Contrast of `mute` on `bg` is 5.2:1, above the 4.5:1 minimum.
 | Bar chart | Eight rounded 18px bars, hovered or tallest bar is a violet gradient with a glow, others are 45% violet fading out. Tooltip sits beside the bar, flipping left for the right half. Dashed gridlines at 25% steps. |
 | Donut | 20px stroke, rounded caps with 4px gaps. In use `#3b3b44`, reclaimable lime, free violet. Percentage used in the center. |
 | Table row | 56px, 5 columns: item (icon chip and name), type, size, status, action. Hover lifts to a 2.5% white fill. |
+| Reveal button | 30px square ghost button with a folder icon. In table rows it opens the category folder, in the review list it selects that exact item in Explorer. Hidden for non-file actions such as hibernation. |
 | Review modal | Centered, scales from 0.96, backdrop blur 3px, list scrolls inside a height-capped panel. Checkboxes are custom, lime when selected. |
 | Toast | Bottom right, slides up 12px, auto-dismiss after 3.2s. |
 

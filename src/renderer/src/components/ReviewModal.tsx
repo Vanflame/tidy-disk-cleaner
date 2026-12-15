@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Check, Loader2, X } from 'lucide-react';
+import { Check, FolderOpen, Loader2, X } from 'lucide-react';
 import type { FileItem } from '../api.d';
 import { fmt } from '../lib';
 
@@ -43,10 +43,14 @@ export default function ReviewModal({ title, items, onClose, onClean, cleaning }
           {items.map((i) => {
             const on = checked.has(i.path);
             return (
-              <button
+              <div
                 key={i.path}
+                role="checkbox"
+                aria-checked={on}
+                tabIndex={0}
                 onClick={() => toggle(i.path)}
-                className="flex w-full cursor-pointer items-center gap-3 border-b border-line px-4 py-3 text-left transition-colors last:border-0 hover:bg-white/[0.03]"
+                onKeyDown={(e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); toggle(i.path); } }}
+                className="flex w-full cursor-pointer items-center gap-3 border-b border-line px-4 py-3 text-left transition-colors last:border-0 hover:bg-white/[0.03] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-violet"
               >
                 <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-md border transition-colors duration-150 ${on ? 'border-lime bg-lime text-[#121408]' : 'border-white/20'}`}>
                   {on && <Check size={13} strokeWidth={3} />}
@@ -54,7 +58,16 @@ export default function ReviewModal({ title, items, onClose, onClean, cleaning }
                 <span className="w-20 shrink-0 text-right text-[13px] tabular-nums text-ink">{fmt(i.size)}</span>
                 <span className="min-w-0 flex-1 truncate text-[13px] text-mute" title={i.path}>{i.path}</span>
                 <span className="shrink-0 text-[11px] text-mute">{new Date(i.mtime).toLocaleDateString()}</span>
-              </button>
+                <button
+                  className="btn btn-ghost btn-sm !w-[30px] shrink-0 !px-0"
+                  title="Reveal in Explorer"
+                  aria-label="Reveal in Explorer"
+                  onClick={(e) => { e.stopPropagation(); window.cleaner.revealPath(i.path); }}
+                  onKeyDown={(e) => e.stopPropagation()}
+                >
+                  <FolderOpen size={14} />
+                </button>
+              </div>
             );
           })}
         </div>
