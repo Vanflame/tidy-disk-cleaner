@@ -40,6 +40,7 @@ declare global {
       revealPath: (p: string) => Promise<boolean>;
       revealCategory: (id: string) => Promise<boolean>;
       onScanProgress: (cb: (d: { id: string; result: ScanResult }) => void) => () => void;
+      getVersion: () => Promise<string>;
       getSettings: () => Promise<CleanerSettings>;
       setSettings: (patch: Partial<CleanerSettings>) => Promise<CleanerSettings>;
       quickClean: () => Promise<{ freed: number }>;

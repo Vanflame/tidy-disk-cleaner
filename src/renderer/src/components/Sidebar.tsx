@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Activity, LayoutGrid, Settings2, ShieldAlert, Sparkles, Zap } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -22,6 +23,8 @@ interface Props {
 }
 
 export default function Sidebar({ view, onView, safeBytes, canClean, busy, onCleanAll, counts }: Props) {
+  const [version, setVersion] = useState('');
+  useEffect(() => { window.cleaner.getVersion().then(setVersion); }, []);
   return (
     <aside className="drag flex w-[244px] shrink-0 flex-col border-r border-line px-4 pb-4 pt-5">
       <div className="no-drag mb-8 flex items-center gap-2.5 px-1">
@@ -49,6 +52,7 @@ export default function Sidebar({ view, onView, safeBytes, canClean, busy, onCle
           {busy ? 'Cleaning...' : 'Clean all safe'}
         </button>
       </div>
+      <p className="mt-3 text-center text-[11px] text-mute/70">v{version}</p>
     </aside>
   );
 }

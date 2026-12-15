@@ -353,7 +353,7 @@ function floatEvaluateDock() {
   }
   floatSendDock();
   settings.floatEdge = floatDock ?? 'floating';
-  settings.floatPos = { x, y, dock: floatDock, c };
+  settings.floatPos = { x, y, dock: floatDock, c, floatExplicit: false };
   saveSettings();
 }
 
@@ -365,7 +365,7 @@ function applyFloatEdge(edge) {
     floatDock = null;
     floatExpanded = false;
     floatSetBounds({ ...floatWin.getBounds(), width: FLOAT_W, height: FLOAT_H });
-    settings.floatPos = { ...floatWin.getBounds(), dock: null };
+    settings.floatPos = { ...floatWin.getBounds(), dock: null, floatExplicit: true };
   } else {
     const wa = floatWorkArea();
     const b = floatWin.getBounds();
@@ -401,7 +401,7 @@ function createFloat() {
   if (saved && floatDock) {
     const wa = screen.getDisplayNearestPoint({ x: saved.x, y: saved.y }).workArea;
     floatSetBounds(dockBounds(floatDock, wa, saved.c ?? wa.y + wa.height / 2));
-  } else if (saved) {
+  } else if (saved && saved.floatExplicit) {
     floatWin.setPosition(saved.x, saved.y);
   } else {
     const edge = settings.floatEdge && settings.floatEdge !== 'floating' ? settings.floatEdge : 'right';
@@ -542,6 +542,7 @@ app.whenReady().then(() => {
     shell.openPath(target);
     return true;
   });
+  ipcMain.handle('app-version', () => app.getVersion());
   ipcMain.handle('get-settings', () => {
     const { floatPos, lastScheduledRun, ...public_ } = settings;
     return public_;

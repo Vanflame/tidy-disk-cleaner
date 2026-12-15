@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('cleaner', {
     ipcRenderer.on('scan-progress', handler);
     return () => ipcRenderer.removeListener('scan-progress', handler);
   },
+  getVersion: () => ipcRenderer.invoke('app-version'),
   getSettings: () => ipcRenderer.invoke('get-settings'),
   setSettings: (patch) => ipcRenderer.invoke('set-settings', patch),
   quickClean: () => ipcRenderer.invoke('quick-clean'),
