@@ -240,7 +240,7 @@ let floatDrag = null;        // {dx, dy} cursor grab offset while dragging
 // When the cursor nears it, a quick-clean panel slides out, like the Edge
 // sidebar flyout. Undocked it stays a small round button.
 const FLOAT_W = 92, FLOAT_H = 104;   // free-floating button size
-const NUB = 6, TAB = 64;             // docked sliver: 6px thick, 64px long
+const TAB = 64;                      // docked sliver length on the screen edge
 const PANEL_W = 280, PANEL_H = 480;  // expanded side panel (vertical edges)
 const PANEL_TW = 340, PANEL_TH = 200;// expanded panel on top/bottom edges
 const EDGE_NEAR = 48;   // px from the edge that reveals the panel
@@ -253,15 +253,6 @@ const verticalEdge = (e) => e === 'left' || e === 'right';
 function floatWorkArea() {
   const b = floatWin.getBounds();
   return screen.getDisplayNearestPoint({ x: b.x + b.width / 2, y: b.y + b.height / 2 }).workArea;
-}
-
-function dockBounds(edge, wa, c) {
-  const off = clamp(c - TAB / 2, verticalEdge(edge) ? wa.y : wa.x,
-    (verticalEdge(edge) ? wa.y + wa.height : wa.x + wa.width) - TAB);
-  if (edge === 'right') return { x: wa.x + wa.width - NUB, y: off, width: NUB, height: TAB };
-  if (edge === 'left') return { x: wa.x, y: off, width: NUB, height: TAB };
-  if (edge === 'top') return { x: off, y: wa.y, width: TAB, height: NUB };
-  return { x: off, y: wa.y + wa.height - NUB, width: TAB, height: NUB };
 }
 
 function expandBounds(edge, wa, c) {
@@ -283,36 +274,40 @@ function floatSetBounds(b) {
   setTimeout(() => { floatAdjusting = false; }, 300);
 }
 
-// Animated bounds: ease-out cubic over ~170ms so the panel slides rather than
-// popping in and out with a flicker.
-function floatAnimateTo(b, ms = 170) {
-  if (!floatWin) return;
-  floatAdjusting = true;
-  const from = floatWin.getBounds();
-  const t0 = Date.now();
-  const step = () => {
-    if (!floatWin) return;
-    const k = Math.min(1, (Date.now() - t0) / ms);
-    const e = 1 - Math.pow(1 - k, 3);
-    floatWin.setBounds({
-      x: Math.round(from.x + (b.x - from.x) * e),
-      y: Math.round(from.y + (b.y - from.y) * e),
-      width: Math.round(from.width + (b.width - from.width) * e),
-      height: Math.round(from.height + (b.height - from.height) * e),
-    });
-    if (k < 1) setTimeout(step, 8);
-    else setTimeout(() => { floatAdjusting = false; }, 60);
-  };
-  step();
-}
-
 function floatSendDock() {
   floatWin?.webContents.send('float-dock', floatDock);
   floatWin?.webContents.send('float-view', { dock: floatDock, expanded: floatExpanded });
 }
 
-// Cursor watcher: reveal the button only when the pointer nears the sliver,
-// tuck it back shortly after the pointer leaves the expanded window.
+// Docked windows stay at full panel size permanently. Collapsed just means the
+// panel content is translated off-screen by CSS (GPU-smooth slide), while the
+// window forwards mouse events to whatever is underneath, so the invisible
+// area never blocks clicks. Expanded disables passthrough so the panel is
+// clickable.
+function floatSetInteractive(on) {
+  if (!floatWin) return;
+  if (on) floatWin.setIgnoreMouseEvents(false);
+  else floatWin.setIgnoreMouseEvents(true, { forward: true });
+}
+
+function floatExpand() {
+  if (!floatWin || floatExpanded) return;
+  floatExpanded = true;
+  floatCollapseAt = 0;
+  floatSetInteractive(true);
+  floatSendDock();
+}
+
+function floatCollapse() {
+  if (!floatWin || !floatExpanded) return;
+  floatExpanded = false;
+  floatCollapseAt = 0;
+  floatSetInteractive(false);
+  floatSendDock();
+}
+
+// Cursor watcher: reveal the panel only when the pointer nears the sliver
+// spot, tuck it back shortly after the pointer leaves the panel.
 setInterval(() => {
   if (!floatWin || !floatDock || floatAdjusting || floatDrag || !app.isReady()) return;
   const b = floatWin.getBounds();
@@ -326,23 +321,12 @@ setInterval(() => {
       : wa.y + wa.height - p.y;
     const c = vert ? b.y + b.height / 2 : b.x + b.width / 2;
     const along = vert ? p.y : p.x;
-    if (near >= -4 && near <= EDGE_NEAR && Math.abs(along - c) <= TAB) {
-      floatExpanded = true;
-      floatCollapseAt = 0;
-      floatAnimateTo(expandBounds(floatDock, wa, c));
-      floatSendDock();
-    }
+    if (near >= -4 && near <= EDGE_NEAR && Math.abs(along - c) <= TAB) floatExpand();
   } else {
     const inside = p.x >= b.x - 10 && p.x <= b.x + b.width + 10 && p.y >= b.y - 10 && p.y <= b.y + b.height + 10;
     if (inside) floatCollapseAt = 0;
     else if (!floatCollapseAt) floatCollapseAt = Date.now() + COLLAPSE_MS;
-    else if (Date.now() >= floatCollapseAt) {
-      floatCollapseAt = 0;
-      floatExpanded = false;
-      const c = vert ? b.y + b.height / 2 : b.x + b.width / 2;
-      floatAnimateTo(dockBounds(floatDock, wa, c));
-      floatSendDock();
-    }
+    else if (Date.now() >= floatCollapseAt) floatCollapse();
   }
 }, 150);
 
@@ -369,10 +353,13 @@ function floatEvaluateDock() {
   if (d[edge] <= DOCK_DIST) {
     floatDock = edge;
     floatExpanded = false;
-    floatSetBounds(dockBounds(edge, wa, c));
+    floatSetBounds(expandBounds(edge, wa, c));
+    floatSetInteractive(false);
   } else {
     floatDock = null;
     floatExpanded = false;
+    floatSetBounds({ x, y, width: FLOAT_W, height: FLOAT_H });
+    floatSetInteractive(true);
   }
   floatSendDock();
   settings.floatEdge = floatDock ?? 'floating';
@@ -388,6 +375,7 @@ function applyFloatEdge(edge) {
     floatDock = null;
     floatExpanded = false;
     floatSetBounds({ ...floatWin.getBounds(), width: FLOAT_W, height: FLOAT_H });
+    floatSetInteractive(true);
     settings.floatPos = { ...floatWin.getBounds(), dock: null, floatExplicit: true };
   } else {
     const wa = floatWorkArea();
@@ -395,7 +383,8 @@ function applyFloatEdge(edge) {
     const c = verticalEdge(edge) ? b.y + b.height / 2 : b.x + b.width / 2;
     floatDock = edge;
     floatExpanded = false;
-    floatSetBounds(dockBounds(edge, wa, c));
+    floatSetBounds(expandBounds(edge, wa, c));
+    floatSetInteractive(false);
     settings.floatPos = { x: b.x, y: b.y, dock: edge, c };
   }
   floatSendDock();
@@ -423,16 +412,19 @@ function createFloat() {
   });
   if (saved && floatDock) {
     const wa = screen.getDisplayNearestPoint({ x: saved.x, y: saved.y }).workArea;
-    floatSetBounds(dockBounds(floatDock, wa, saved.c ?? wa.y + wa.height / 2));
+    floatSetBounds(expandBounds(floatDock, wa, saved.c ?? wa.y + wa.height / 2));
+    floatSetInteractive(false);
   } else if (saved && saved.floatExplicit) {
     floatWin.setPosition(saved.x, saved.y);
+    floatSetInteractive(true);
   } else {
     const edge = settings.floatEdge && settings.floatEdge !== 'floating' ? settings.floatEdge : 'right';
     // Dock on the display the cursor is on, so it lands where the user is looking.
     const wa = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
     floatDock = edge;
     const c = verticalEdge(edge) ? wa.y + wa.height / 2 : wa.x + wa.width / 2;
-    floatSetBounds(dockBounds(edge, wa, c));
+    floatSetBounds(expandBounds(edge, wa, c));
+    floatSetInteractive(false);
   }
   floatWin.setAlwaysOnTop(true, 'screen-saver');
   floatWin.loadFile(path.join(__dirname, 'float.html'));
@@ -589,16 +581,7 @@ app.whenReady().then(() => {
   });
   ipcMain.on('float-menu', floatContextMenu);
   ipcMain.on('float-open', showMainWindow);
-  ipcMain.on('float-hide', () => {
-    if (!floatWin || !floatDock || !floatExpanded) return;
-    floatExpanded = false;
-    floatCollapseAt = 0;
-    const b = floatWin.getBounds();
-    const wa = screen.getDisplayNearestPoint({ x: b.x + b.width / 2, y: b.y + b.height / 2 }).workArea;
-    const c = verticalEdge(floatDock) ? b.y + b.height / 2 : b.x + b.width / 2;
-    floatAnimateTo(dockBounds(floatDock, wa, c));
-    floatSendDock();
-  });
+  ipcMain.on('float-hide', () => { if (floatWin && floatDock) floatCollapse(); });
   ipcMain.on('float-drag-start', () => {
     if (!floatWin) return;
     const p = screen.getCursorScreenPoint();

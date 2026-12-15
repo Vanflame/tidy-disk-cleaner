@@ -23,34 +23,34 @@
   #fab.busy svg, #panel .clean.busy svg { animation: spin 1s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
 
-  /* ---- docked edge sliver ---- */
-  body.docked:not(.expanded) #sliver {
-    display: block; position: absolute; inset: 0;
-    background: rgba(184,232,48,.75); cursor: grab;
-  }
-  body.docked-right:not(.expanded) #sliver { border-radius: 4px 0 0 4px; }
-  body.docked-left:not(.expanded) #sliver { border-radius: 0 4px 4px 0; }
-  body.docked-top:not(.expanded) #sliver { border-radius: 0 0 4px 4px; }
-  body.docked-bottom:not(.expanded) #sliver { border-radius: 4px 4px 0 0; }
-  #sliver { display: none; }
+  /* ---- docked edge sliver: a short lime nub centered in the window ---- */
+  #sliver { display: none; position: absolute; background: rgba(184,232,48,.8); z-index: 1; }
+  body.docked-right #sliver, body.docked-left #sliver { display: block; width: 6px; height: 64px; top: 50%; margin-top: -32px; }
+  body.docked-right #sliver { right: 0; border-radius: 4px 0 0 4px; }
+  body.docked-left #sliver { left: 0; border-radius: 0 4px 4px 0; }
+  body.docked-top #sliver, body.docked-bottom #sliver { display: block; height: 6px; width: 64px; left: 50%; margin-left: -32px; }
+  body.docked-top #sliver { top: 0; border-radius: 0 0 4px 4px; }
+  body.docked-bottom #sliver { bottom: 0; border-radius: 4px 4px 0 0; }
+  body.expanded #sliver { opacity: 0; transition: opacity .2s; }
 
-  /* ---- expanded slide-out panel ---- */
+  /* ---- slide-out panel (CSS transform, GPU-smooth) ---- */
   #panel {
-    display: none; position: absolute; inset: 0;
+    display: flex; position: absolute; inset: 0; z-index: 2;
     background: #17171a; border: 1px solid rgba(255,255,255,.09);
     box-shadow: 0 18px 48px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.06);
     padding: 18px; flex-direction: column; gap: 14px;
-    color: #f3f3f5; animation: slidein .18s ease-out;
+    color: #f3f3f5; visibility: hidden;
+    transition: transform .3s cubic-bezier(.22,.9,.3,1), visibility 0s .3s;
   }
-  body.docked.expanded #panel { display: flex; }
-  body.docked-right #panel { border-radius: 16px 0 0 16px; border-right: none; }
-  body.docked-left #panel { border-radius: 0 16px 16px 0; border-left: none; }
-  body.docked-top #panel { border-radius: 0 0 16px 16px; border-top: none; }
-  body.docked-bottom #panel { border-radius: 16px 16px 0 0; border-bottom: none; }
-  body.docked-top #panel, body.docked-bottom #panel { flex-direction: row; align-items: center; }
-  @keyframes slidein { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: none; } }
+  body.expanded #panel { transform: none; visibility: visible; transition: transform .3s cubic-bezier(.22,.9,.3,1); }
+  body.docked-right #panel { transform: translateX(103%); border-radius: 16px 0 0 16px; border-right: none; }
+  body.docked-left #panel { transform: translateX(-103%); border-radius: 0 16px 16px 0; border-left: none; }
+  body.docked-top #panel { transform: translateY(-103%); border-radius: 0 0 16px 16px; border-top: none; flex-direction: row; align-items: center; }
+  body.docked-bottom #panel { transform: translateY(103%); border-radius: 16px 16px 0 0; border-bottom: none; flex-direction: row; align-items: center; }
+  body.free #panel { display: none; }
 
-  #panel .head { display: flex; align-items: center; gap: 8px; }
+  #panel .head { display: flex; align-items: center; gap: 8px; cursor: grab; }
+  #panel .head:active { cursor: grabbing; }
   #panel .dot {
     width: 22px; height: 22px; border-radius: 7px; background: #b8e830;
     display: grid; place-items: center; flex: none;
@@ -84,7 +84,7 @@
   </div>
 
   <div id="panel">
-    <div class="head">
+    <div class="head" id="dragHandle" title="Drag to move the panel to another edge">
       <span class="dot">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#121408" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
           <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
@@ -109,8 +109,6 @@
 
   <script>
     const fab = document.getElementById('fab');
-    const sliver = document.getElementById('sliver');
-    const panel = document.getElementById('panel');
     const cleanBtn = document.getElementById('cleanBtn');
     const freed = document.getElementById('freed');
     let busy = false;
@@ -132,11 +130,12 @@
     document.getElementById('hideBtn').addEventListener('click', () => window.floatApi.hide());
     window.addEventListener('contextmenu', (e) => { e.preventDefault(); window.floatApi.menu(); });
 
-    // Manual drag on the button or the edge sliver.
-    [fab, sliver].forEach((el) => el.addEventListener('mousedown', (e) => {
-      down = { x: e.screenX, y: e.screenY };
-      dragging = false;
-    }));
+    // Manual drag: grab the panel header (or the free button) to reposition.
+    [fab, document.getElementById('dragHandle')].forEach((el) =>
+      el.addEventListener('mousedown', (e) => {
+        down = { x: e.screenX, y: e.screenY };
+        dragging = false;
+      }));
     window.addEventListener('mousemove', (e) => {
       if (down && !dragging && Math.hypot(e.screenX - down.x, e.screenY - down.y) > 4) {
         dragging = true;
@@ -155,13 +154,12 @@
     });
 
     window.floatApi.onView(({ dock, expanded }) => {
-      document.body.classList.toggle('docked', !!dock);
-      document.body.classList.toggle('free', !dock);
-      document.body.classList.toggle('expanded', !!expanded);
       document.body.classList.toggle('docked-right', dock === 'right');
       document.body.classList.toggle('docked-left', dock === 'left');
       document.body.classList.toggle('docked-top', dock === 'top');
       document.body.classList.toggle('docked-bottom', dock === 'bottom');
+      document.body.classList.toggle('free', !dock);
+      document.body.classList.toggle('expanded', !!expanded);
     });
     window.floatApi.onState((s) => {
       if (s === 'cleaning') return;

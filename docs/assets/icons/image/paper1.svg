@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="64 60 384 384" width="384" height="384" role="img" aria-label="Image file icon"><defs>
+  <linearGradient id="image-back" x1="0" y1="118" x2="0" y2="364" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#74835c"/><stop offset="1" stop-color="#38422a"/></linearGradient>
+  <linearGradient id="image-backlight" x1="0" y1="118" x2="0" y2="230" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset=".35" stop-color="#fff" stop-opacity=".05"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <linearGradient id="image-paper" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fdfdf8"/><stop offset="1" stop-color="#eef0e4"/></linearGradient>
+  <linearGradient id="image-glass" x1="0" y1="180" x2="0" y2="364" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#f3f5ec" stop-opacity="0.55"/><stop offset=".5" stop-color="#c5cdb0" stop-opacity="0.45"/><stop offset="1" stop-color="#3b462c" stop-opacity="0.82"/></linearGradient>
+  <linearGradient id="image-sheen" x1="104" y1="0" x2="408" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity=".24"/><stop offset=".3" stop-color="#fff" stop-opacity="0"/><stop offset=".78" stop-color="#fff" stop-opacity=".03"/><stop offset="1" stop-color="#fff" stop-opacity=".16"/></linearGradient>
+  <radialGradient id="image-spot" cx="170" cy="200" r="190" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".55" stop-color="#fff" stop-opacity=".05"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+  <path id="image-front" d="M124 180 L250 180 C262 180 268 184 274 192 L290 214 C295 221 300 224 310 224 L390 224 C402 224 410 232 408 244 L398 344 C396 356 388 364 376 364 L136 364 C124 364 116 356 114 344 L104 200 C103 188 112 180 124 180 Z"/>
+  <path id="image-top" d="M105 198 C104 187 112 180 124 180 L250 180 C262 180 268 184 274 192 L290 214 C295 221 300 224 310 224 L390 224 C401 224 409 231 408 242"/>
+  <rect id="image-panel" x="120" y="118" width="272" height="246" rx="24"/>
+  <mask id="image-mask" maskUnits="userSpaceOnUse" x="90" y="170" width="332" height="210"><use href="#image-front" fill="#fff"/></mask>
+  <filter id="image-frost" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="5"/></filter>
+  <filter id="image-edge" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="3.5"/></filter>
+  <filter id="image-soft" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="5"/></filter>
+  <filter id="image-etch" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.2"/></filter>
+  <filter id="image-shw" x="-30%" y="-200%" width="160%" height="500%"><feGaussianBlur stdDeviation="11"/></filter>
+  <filter id="image-sht" x="-30%" y="-200%" width="160%" height="500%"><feGaussianBlur stdDeviation="4"/></filter>
+  <filter id="image-pshadow" x="-25%" y="-20%" width="150%" height="140%"><feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#38422a" flood-opacity=".22"/></filter>
+  <filter id="image-grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="7" stitchTiles="stitch"/><feColorMatrix type="matrix" values="1 0 0 0 0  1 0 0 0 0  1 0 0 0 0  0 0 0 0 .08"/></filter>
+</defs>
+ <g transform="translate(0 14)">
+  <g transform="rotate(8 341 240)" filter="url(#image-pshadow)"><rect x="300" y="165" width="82" height="150" rx="13" fill="url(#image-paper)"/><rect x="318" y="184" width="48" height="34" rx="6.4799999999999995" fill="#d6dcc6"/><path d="M318 211.9 L330.0 195.9 L337.2 205.1 L343.4 198.3 L366 215.3 V211.5 Q366 218 359.5 218 H324.5 Q318 218 318 211.5 Z" fill="#a7b38c"/><circle cx="356.4" cy="194.2" r="4.3" fill="#fdfdf8"/><rect x="318" y="230" width="48" height="6" rx="3.0" fill="#d6dcc6"/><rect x="318" y="246" width="41.76" height="6" rx="3.0" fill="#d6dcc6"/><rect x="318" y="262" width="46.56" height="6" rx="3.0" fill="#d6dcc6"/><rect x="318" y="278" width="36.0" height="6" rx="3.0" fill="#d6dcc6"/><rect x="318" y="294" width="44.64" height="6" rx="3.0" fill="#d6dcc6"/></g>
+ </g>
+</svg>
