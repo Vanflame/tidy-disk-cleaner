@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, Notification } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, Notification, screen } = require('electron');
 const { execFile } = require('child_process');
 const fs = require('fs');
 const fsp = require('fs/promises');
@@ -228,11 +228,70 @@ setInterval(async () => {
 }, 30000);
 
 let floatWin;
+let floatDock = null; // 'left' | 'right' | null (free-floating)
+let floatHoverTimer = null;
+
+// Expanded button is 92x104; docked it collapses to a slim edge tab that
+// expands on hover, like the Edge drop flyout.
+const FLOAT_W = 92, FLOAT_H = 104;
+const EDGE_W = 12, EDGE_H = 64;
+const DOCK_DIST = 40;
+
+function floatWorkArea() {
+  const [x, y] = floatWin.getPosition();
+  return screen.getDisplayNearestPoint({ x, y }).workArea;
+}
+
+function floatCollapse() {
+  if (!floatWin || !floatDock) return;
+  const wa = floatWorkArea();
+  const [, y] = floatWin.getPosition();
+  const cy = Math.min(Math.max(y, wa.y), wa.y + wa.height - EDGE_H);
+  floatWin.setBounds({
+    x: floatDock === 'right' ? wa.x + wa.width - EDGE_W : wa.x,
+    y: cy, width: EDGE_W, height: EDGE_H,
+  });
+}
+
+function floatExpand() {
+  if (!floatWin || !floatDock) return;
+  const wa = floatWorkArea();
+  const [, y] = floatWin.getPosition();
+  const cy = Math.min(Math.max(y + EDGE_H / 2 - FLOAT_H / 2, wa.y), wa.y + wa.height - FLOAT_H);
+  floatWin.setBounds({
+    x: floatDock === 'right' ? wa.x + wa.width - FLOAT_W : wa.x,
+    y: cy, width: FLOAT_W, height: FLOAT_H,
+  });
+}
+
+function floatSendDock() {
+  floatWin?.webContents.send('float-dock', floatDock);
+}
+
+// Snap to the nearest horizontal edge when dragged close to it, else float free.
+function floatEvaluateDock() {
+  if (!floatWin) return;
+  const wa = floatWorkArea();
+  const [x, y] = floatWin.getPosition();
+  const [w] = floatWin.getSize();
+  const dLeft = x - wa.x;
+  const dRight = wa.x + wa.width - (x + w);
+  if (Math.min(dLeft, dRight) <= DOCK_DIST) {
+    floatDock = dLeft <= dRight ? 'left' : 'right';
+    floatCollapse();
+  } else {
+    floatDock = null;
+  }
+  floatSendDock();
+  settings.floatPos = { x, y, dock: floatDock };
+  saveSettings();
+}
 
 function createFloat() {
+  floatDock = settings.floatPos?.dock ?? null;
   floatWin = new BrowserWindow({
-    width: 92,
-    height: 104,
+    width: FLOAT_W,
+    height: FLOAT_H,
     frame: false,
     transparent: true,
     alwaysOnTop: true,
@@ -245,16 +304,22 @@ function createFloat() {
       nodeIntegration: false,
     },
   });
-  if (settings.floatPos) floatWin.setPosition(settings.floatPos.x, settings.floatPos.y);
+  if (settings.floatPos) {
+    floatWin.setPosition(settings.floatPos.x, settings.floatPos.y);
+  } else {
+    // Default: docked to the right edge of the primary display, vertically centered.
+    const wa = screen.getPrimaryDisplay().workArea;
+    floatDock = 'right';
+    floatWin.setPosition(wa.x + wa.width - EDGE_W, wa.y + Math.round(wa.height / 2 - EDGE_H / 2));
+  }
   floatWin.setAlwaysOnTop(true, 'screen-saver');
   floatWin.loadFile(path.join(__dirname, 'float.html'));
-  floatWin.on('moved', () => {
-    if (!floatWin) return;
-    const [x, y] = floatWin.getPosition();
-    settings.floatPos = { x, y };
-    saveSettings();
+  floatWin.webContents.on('did-finish-load', () => {
+    if (floatDock) floatCollapse();
+    floatSendDock();
   });
-  floatWin.on('closed', () => { floatWin = null; });
+  floatWin.on('moved', floatEvaluateDock);
+  floatWin.on('closed', () => { floatWin = null; floatDock = null; });
 }
 
 function setFloating(on) {
@@ -344,6 +409,13 @@ app.whenReady().then(() => {
     const freed = await quickClean();
     win?.webContents.send('quick-clean-done', freed);
     return { freed };
+  });
+  ipcMain.on('float-hover', (_e, on) => {
+    if (!floatWin || !floatDock) return;
+    clearTimeout(floatHoverTimer);
+    if (on) floatExpand();
+    // Small delay so the tab doesn't flicker when the pointer slips off briefly.
+    else floatHoverTimer = setTimeout(floatCollapse, 350);
   });
   ipcMain.on('float-clean', async () => {
     floatWin?.webContents.send('float-state', 'cleaning');

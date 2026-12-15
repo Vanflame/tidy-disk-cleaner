@@ -12,7 +12,9 @@ held back for review before anything is deleted.
 - **Daily cleanup**: schedule a safe cleanup to run once a day at a time you
   pick, with an optional Windows notification when it finishes.
 - **Floating clean button**: a small always-on-top widget you can park
-  anywhere on screen. One click cleans every safe category.
+  anywhere on screen. Drag it to a screen edge and it collapses into a slim
+  tab that slides out on hover, like the Edge drop flyout. One click cleans
+  every safe category.
 - **Quick clean**: trigger the same one-tap cleanup from the Automation page.
 
 ## Develop
