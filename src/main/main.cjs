@@ -445,8 +445,10 @@ function setFloating(on) {
 
 // Tray icon: the app icon from the exe; a lime dot drawn as raw BGRA pixels as fallback.
 function trayIcon() {
-  const exeIcon = nativeImage.createFromPath(app.getPath('exe'));
-  if (!exeIcon.isEmpty()) return exeIcon.resize({ width: 16, height: 16 });
+  for (const p of [path.join(process.resourcesPath, 'icon.png'), app.getPath('exe')]) {
+    const img = nativeImage.createFromPath(p).resize({ width: 16, height: 16 });
+    if (!img.isEmpty()) return img;
+  }
   const S = 16;
   const buf = Buffer.alloc(S * S * 4);
   for (let y = 0; y < S; y++) {
