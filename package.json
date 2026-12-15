@@ -1,6 +1,6 @@
 {
-  "name": "disk-cleaner",
-  "version": "1.6.1",
+  "name": "tidy",
+  "version": "1.6.2",
   "description": "Desktop disk cleaner",
   "license": "MIT",
   "main": "src/main/main.cjs",
@@ -29,8 +29,8 @@
     "react-dom": "^18.3.1"
   },
   "build": {
-    "appId": "com.diskcleaner.app",
-    "productName": "Disk Cleaner",
+    "appId": "app.tidy.cleaner",
+    "productName": "Tidy",
     "files": [
       "dist/renderer/**/*",
       "src/main/**/*"

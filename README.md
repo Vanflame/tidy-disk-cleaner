@@ -51,7 +51,7 @@ clear categories, and keeps anything that needs your judgment behind review.
 
 ## Install
 
-1. Download `Disk Cleaner Setup` from [Releases](https://github.com/Vanflame/tidy-disk-cleaner/releases/latest)
+1. Download `Tidy Setup` from [Releases](https://github.com/Vanflame/tidy-disk-cleaner/releases/latest)
 2. Run the Windows installer
 3. Open Tidy, scan, then review the suggested cleanup
 
