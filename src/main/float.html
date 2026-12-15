@@ -24,87 +24,88 @@
   #fab.busy svg, #panel .clean.busy svg { animation: spin 1s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
 
-  /* ---- docked edge sliver: a lime nub that morphs into the panel ----
-     On hover the nub stretches to the full panel shape (liquid grow), and the
-     panel content fades in over it. Collapsing shrinks back into the nub. */
-  #sliver {
-    display: none; position: absolute; z-index: 2;
-    background: #b8e830;
-    transition:
-      top .36s cubic-bezier(.3,1.25,.45,1), right .36s cubic-bezier(.3,1.25,.45,1),
-      bottom .36s cubic-bezier(.3,1.25,.45,1), left .36s cubic-bezier(.3,1.25,.45,1),
-      width .36s cubic-bezier(.3,1.25,.45,1), height .36s cubic-bezier(.3,1.25,.45,1),
-      border-radius .36s ease, background .3s ease .06s;
-  }
-  body.docked-right #sliver, body.docked-left #sliver { display: block; width: 6px; height: 64px; top: calc(50% - 32px); }
-  body.docked-right #sliver { right: 0; border-radius: 4px 0 0 4px; }
-  body.docked-left #sliver { left: 0; border-radius: 0 4px 4px 0; }
-  body.docked-top #sliver, body.docked-bottom #sliver { display: block; height: 6px; width: 64px; left: calc(50% - 32px); }
-  body.docked-top #sliver { top: 0; border-radius: 0 0 4px 4px; }
-  body.docked-bottom #sliver { bottom: 0; border-radius: 4px 4px 0 0; }
-  body.expanded #sliver {
-    background: #17171a;
-    box-shadow: 0 18px 48px rgba(0,0,0,.6), inset 0 0 0 1px rgba(255,255,255,.09);
-  }
-  body.docked-right.expanded #sliver { top: 0; right: 0; bottom: 0; left: 0; width: auto; height: auto; border-radius: 26px 10px 10px 26px; }
-  body.docked-left.expanded #sliver { top: 0; right: 0; bottom: 0; left: 0; width: auto; height: auto; border-radius: 10px 26px 26px 10px; }
-  body.docked-top.expanded #sliver { top: 0; right: 0; bottom: 0; left: 0; width: auto; height: auto; border-radius: 10px 10px 26px 26px; }
-  body.docked-bottom.expanded #sliver { top: 0; right: 0; bottom: 0; left: 0; width: auto; height: auto; border-radius: 26px 26px 10px 10px; }
+  /* ---- docked panel: one liquid SVG shape ----
+     The shape is drawn in JS from two springs (depth + length) so it pops out of
+     the screen edge like a drop and stretches into a card. Where the card meets
+     the edge it flares out in concave fillets (the "ramp"), so it always looks
+     attached. Content fades in once the shape is nearly open. */
+  :root { --pad: 14px; --f: 26px; }
+  #shape { display: none; position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; overflow: visible; pointer-events: none; filter: drop-shadow(0 10px 22px rgba(0,0,0,.5)); }
+  body:not(.free) #shape { display: block; }
 
-  /* ---- panel content: attached to the edge with a curved neck ---- */
   #panel {
-    display: flex; position: absolute; z-index: 3;
-    border-radius: 22px;
-    padding: 18px; flex-direction: column; gap: 14px;
-    color: #f3f3f5; visibility: hidden; opacity: 0;
-    transition: opacity .18s ease-out .14s, visibility 0s .36s;
+    display: flex; position: absolute; z-index: 3; flex-direction: column; gap: 12px;
+    color: #f3f3f5; visibility: hidden; opacity: 0; will-change: opacity, transform;
   }
-  body.docked-right #panel { inset: 0; padding-right: 26px; border-radius: 26px 10px 10px 26px; }
-  body.docked-left #panel { inset: 0; padding-left: 26px; border-radius: 10px 26px 26px 10px; }
-  body.docked-top #panel { inset: 0; padding-bottom: 26px; border-radius: 10px 10px 26px 26px; flex-direction: row; align-items: center; justify-content: center; flex-wrap: wrap; align-content: center; }
-  body.docked-bottom #panel { inset: 0; padding-top: 26px; border-radius: 26px 26px 10px 10px; flex-direction: row; align-items: center; justify-content: center; flex-wrap: wrap; align-content: center; }
+  body.docked-right #panel  { top: calc(var(--pad) + var(--f)); bottom: calc(var(--pad) + var(--f)); left: var(--pad); right: 0; padding: 18px 20px 16px 20px; }
+  body.docked-left #panel   { top: calc(var(--pad) + var(--f)); bottom: calc(var(--pad) + var(--f)); right: var(--pad); left: 0; padding: 18px 20px 16px 20px; }
+  body.docked-top #panel    { left: calc(var(--pad) + var(--f)); right: calc(var(--pad) + var(--f)); top: 0; bottom: var(--pad); padding: 14px 18px 14px; gap: 10px; }
+  body.docked-bottom #panel { left: calc(var(--pad) + var(--f)); right: calc(var(--pad) + var(--f)); bottom: 0; top: var(--pad); padding: 14px 18px 14px; gap: 10px; }
   body.free #panel { display: none; }
-  body.expanded #panel { visibility: visible; opacity: 1; transition: opacity .18s ease-out .12s; }
+  body.expanded #panel { pointer-events: auto; }
+  body:not(.expanded) #panel { pointer-events: none; }
 
-  #panel .head { display: flex; align-items: center; gap: 8px; cursor: grab; }
+  #panel .head { display: flex; align-items: center; gap: 10px; cursor: grab; flex: none; }
   #panel .head:active { cursor: grabbing; }
-  #panel .dot { width: 26px; height: 26px; border-radius: 9px; flex: none; object-fit: contain; }
-  #panel .title { font-size: 15px; font-weight: 500; letter-spacing: -0.2px; flex: 1; white-space: nowrap; overflow: hidden; }
-  #panel .close { color: #8a8a95; cursor: pointer; font-size: 16px; line-height: 1; padding: 4px; }
-  #panel .close:hover { color: #f3f3f5; }
+  #panel .dot { width: 32px; height: 32px; border-radius: 10px; flex: none; object-fit: contain; }
+  #panel .ttl { flex: 1; min-width: 0; line-height: 1.2; }
+  #panel .ttl b { display: block; font-size: 15px; font-weight: 600; letter-spacing: -.2px; }
+  #panel .ttl small { display: block; font-size: 11.5px; color: #8a8a95; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+  #panel .close { width: 26px; height: 26px; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: #8a8a95; cursor: pointer; font-size: 17px; line-height: 1; }
+  #panel .close:hover { color: #f3f3f5; background: rgba(255,255,255,.07); }
+
   #panel .clean {
-    flex: none; border: none; border-radius: 999px; background: #b8e830; color: #121408;
-    font: 600 14px 'Segoe UI Variable', 'Inter', sans-serif; padding: 13px 18px;
-    cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;
+    flex: none; border: none; border-radius: 16px; color: #121408; cursor: pointer;
+    background: linear-gradient(180deg, #c6f23f 0%, #aedf26 100%);
+    box-shadow: 0 6px 18px rgba(184,232,48,.22), inset 0 1px 0 rgba(255,255,255,.5);
+    font: 650 14px 'Segoe UI Variable', 'Inter', sans-serif; padding: 14px 18px;
+    display: flex; align-items: center; justify-content: center; gap: 9px;
+    transition: transform .15s ease-out, filter .15s ease-out;
   }
-  #panel .clean:hover { filter: brightness(1.06); }
+  #panel .clean:hover { filter: brightness(1.05); transform: translateY(-1px); }
   #panel .clean:active { transform: scale(.97); }
-  #panel .clean:disabled { opacity: .6; cursor: default; }
-  #panel .note { font-size: 12px; color: #8a8a95; line-height: 1.5; }
-  #panel .sect { font-size: 11px; font-weight: 600; letter-spacing: .6px; text-transform: uppercase; color: #6f6f7a; }
-  #panel .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-  body.docked-top #panel .chips, body.docked-bottom #panel .chips { display: none; }
-  #panel .chip {
-    font-size: 11px; color: #d7d7de; background: rgba(255,255,255,.06);
-    border: 1px solid rgba(255,255,255,.07); border-radius: 999px; padding: 4px 10px;
-  }
-  #panel .stats { display: flex; gap: 8px; }
-  body.docked-top #panel .stats, body.docked-bottom #panel .stats { display: none; }
-  #panel .stat {
-    flex: 1; background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.06);
-    border-radius: 14px; padding: 10px 12px; min-width: 0; overflow: hidden;
-  }
-  #panel .stat b { display: block; font-size: 13px; font-weight: 600; color: #f3f3f5; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #panel .stat span { display: block; font-size: 10.5px; color: #8a8a95; white-space: nowrap; margin-top: 2px; }
-  #panel .freed { font-size: 13px; color: #b8e830; font-variant-numeric: tabular-nums; min-height: 16px; }
-  #panel .foot { margin-top: auto; display: flex; gap: 12px; }
-  body.docked-top #panel .foot, body.docked-bottom #panel .foot { margin-top: 0; margin-left: auto; }
-  #panel .foot a { font-size: 12px; color: #8a8a95; cursor: pointer; text-decoration: none; }
-  #panel .foot a:hover { color: #f3f3f5; }
+  #panel .clean:disabled { opacity: .7; cursor: default; transform: none; }
+  #panel .freed { flex: none; font-size: 12.5px; color: #b8e830; font-variant-numeric: tabular-nums; margin-top: -2px; text-align: center; }
+  #panel .freed:empty { display: none; }
+
+  #panel .meter { flex: none; }
+  #panel .mrow { display: flex; justify-content: space-between; font-size: 11.5px; color: #8a8a95; margin-bottom: 7px; }
+  #panel .mrow b { color: #d7d7de; font-weight: 500; }
+  #panel .bar { height: 6px; border-radius: 999px; background: rgba(255,255,255,.07); overflow: hidden; }
+  #panel .bar i { display: block; height: 100%; width: 0; border-radius: 999px; background: linear-gradient(90deg, #8fba14, #c6f23f); transition: width .6s cubic-bezier(.22,1,.36,1); }
+
+  #panel .rows { flex: none; display: flex; flex-direction: column; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.06); border-radius: 14px; padding: 2px 12px; }
+  #panel .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 0; font-size: 12px; color: #8a8a95; }
+  #panel .row + .row { border-top: 1px solid rgba(255,255,255,.05); }
+  #panel .row b { color: #f3f3f5; font-weight: 550; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  #panel .cats { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+  #panel .sect { flex: none; font-size: 11px; font-weight: 600; letter-spacing: .6px; text-transform: uppercase; color: #6f6f7a; }
+  #panel .sect b { color: #b8e830; font-weight: 600; }
+  #panel .chips { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px; scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(180deg, #000 calc(100% - 22px), transparent); padding-bottom: 14px; }
+  #panel .chips::-webkit-scrollbar { display: none; }
+  #panel .chip { font-size: 11px; color: #d7d7de; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.07); border-radius: 999px; padding: 4px 10px; white-space: nowrap; }
+
+  #panel .foot { flex: none; display: flex; gap: 8px; }
+  #panel .ghost { flex: 1; border: 1px solid rgba(255,255,255,.09); background: rgba(255,255,255,.05); color: #d7d7de; border-radius: 12px; padding: 9px 10px; font: 500 12px 'Segoe UI Variable', 'Inter', sans-serif; cursor: pointer; }
+  #panel .ghost:hover { background: rgba(255,255,255,.1); color: #fff; }
+
+  /* top / bottom edges: a compact strip */
+  body.docked-top #panel .meter, body.docked-bottom #panel .meter,
+  body.docked-top #panel .rows,  body.docked-bottom #panel .rows,
+  body.docked-top #panel .cats,  body.docked-bottom #panel .cats { display: none; }
+  body.docked-top #panel .freed, body.docked-bottom #panel .freed { margin-top: -2px; }
 </style>
 </head>
 <body class="free">
-  <div id="sliver"></div>
+  <svg id="shape" aria-hidden="true">
+    <defs>
+      <linearGradient id="sheen" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#26262b"/><stop offset=".55" stop-color="#18181b"/><stop offset="1" stop-color="#121214"/></linearGradient>
+      <radialGradient id="glow" cx=".5" cy=".0" r=".9"><stop offset="0" stop-color="#b8e830" stop-opacity=".14"/><stop offset="1" stop-color="#b8e830" stop-opacity="0"/></radialGradient>
+    </defs>
+    <g id="orient"><path id="body"/><path id="sheenP" fill="url(#sheen)"/><path id="glowP" fill="url(#glow)"/></g>
+  </svg>
 
   <div id="fab" title="Tidy: one-tap clean. Drag to move, right-click for options.">
     <img src="logo.png" alt="" draggable="false">
@@ -113,27 +114,30 @@
   <div id="panel">
     <div class="head" id="dragHandle" title="Drag to move the panel to another edge">
       <img class="dot" src="logo.png" alt="" draggable="false">
-      <span class="title">Quick clean</span>
-      <span class="close" id="hideBtn" title="Hide panel">×</span>
+      <div class="ttl"><b>Quick clean</b><small id="sub">Safe categories only</small></div>
+      <button class="close" id="hideBtn" title="Hide panel">&times;</button>
     </div>
     <button class="clean" id="cleanBtn">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
-      </svg>
-      Clean all safe categories
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+      <span id="cleanLbl">Clean all safe</span>
     </button>
     <div class="freed" id="freed"></div>
-    <div class="stats">
-      <div class="stat"><b id="stFreed">—</b><span>Freed</span></div>
-      <div class="stat"><b id="stWhen">—</b><span>Last clean</span></div>
-      <div class="stat"><b id="stAuto">—</b><span>Auto clean</span></div>
+    <div class="meter">
+      <div class="mrow"><span>Drive C:</span><b id="mTxt">&mdash;</b></div>
+      <div class="bar"><i id="mBar"></i></div>
     </div>
-    <div class="sect">Safe categories</div>
-    <div class="chips" id="chips"></div>
-    <div class="note">Temp files, caches and crash dumps. Review items are never touched.</div>
+    <div class="rows">
+      <div class="row"><span>Last clean</span><b id="stWhen">&mdash;</b></div>
+      <div class="row"><span>Freed then</span><b id="stFreed">&mdash;</b></div>
+      <div class="row"><span>Auto clean</span><b id="stAuto">&mdash;</b></div>
+    </div>
+    <div class="cats">
+      <div class="sect">Cleans <b id="catN">0</b> safe categories</div>
+      <div class="chips" id="chips"></div>
+    </div>
     <div class="foot">
-      <a id="openApp">Open Tidy</a>
-      <a id="menuBtn">Options</a>
+      <button class="ghost" id="openApp">Open Tidy</button>
+      <button class="ghost" id="menuBtn">Options</button>
     </div>
   </div>
 
@@ -150,7 +154,8 @@
       fab.classList.add('busy');
       cleanBtn.classList.add('busy');
       cleanBtn.disabled = true;
-      freed.textContent = 'Cleaning...';
+      freed.textContent = '';
+      $('cleanLbl').textContent = 'Cleaning...';
       window.floatApi.clean();
     }
     fab.addEventListener('click', () => { if (!dragging) startClean(); });
@@ -183,26 +188,109 @@
       if (dragging) { window.floatApi.dragEnd(); down = null; dragging = false; }
     });
 
+    const $ = (id) => document.getElementById(id);
+    const fmt = (n) => n / 1024 ** 3 >= 0.1 ? (n / 1024 ** 3).toFixed(1) + ' GB' : Math.round(n / 1024 ** 2) + ' MB';
+    function whenText(at) {
+      const d = new Date(at), now = new Date();
+      const t = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      const days = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
+      if (days === 0) return 'Today, ' + t;
+      if (days === 1) return 'Yesterday, ' + t;
+      return d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ' + t;
+    }
     function loadInfo() {
       window.floatApi.info().then((i) => {
-        const chips = document.getElementById('chips');
-        chips.innerHTML = (i.categories || []).map((c) => `<span class="chip">${c}</span>`).join('');
+        const cats = i.categories || [];
+        $('chips').innerHTML = cats.map((c) => '<span class="chip">' + c + '</span>').join('');
+        $('catN').textContent = cats.length;
         const l = i.lastClean;
-        document.getElementById('stFreed').textContent = l && l.freed > 0
-          ? (l.freed / 1024 ** 3 >= 0.1 ? (l.freed / 1024 ** 3).toFixed(1) + ' GB' : Math.round(l.freed / 1024 ** 2) + ' MB')
-          : 'None yet';
-        document.getElementById('stWhen').textContent = l ? new Date(l.at).toLocaleString([], { month: 'short', day: 'numeric' }) + ' ' + new Date(l.at).toLocaleString([], { hour: 'numeric', minute: '2-digit' }) : 'Never';
-        document.getElementById('stAuto').textContent = i.autoClean ? i.autoClean : 'Off';
+        $('stWhen').textContent = l ? whenText(l.at) : 'Never';
+        $('stFreed').textContent = l && l.freed > 0 ? fmt(l.freed) : 'Nothing yet';
+        $('stAuto').textContent = i.autoClean ? 'Daily, ' + i.autoClean : 'Off';
+        if (i.drive && i.drive.total) {
+          const used = i.drive.total - i.drive.free;
+          $('mTxt').textContent = fmt(i.drive.free) + ' free of ' + fmt(i.drive.total);
+          $('mBar').style.width = Math.round(used / i.drive.total * 100) + '%';
+          $('sub').textContent = fmt(i.drive.free) + ' free on C:';
+        }
       });
     }
     loadInfo();
-    window.floatApi.onView(({ dock, expanded }) => {
-      document.body.classList.toggle('docked-right', dock === 'right');
-      document.body.classList.toggle('docked-left', dock === 'left');
-      document.body.classList.toggle('docked-top', dock === 'top');
-      document.body.classList.toggle('docked-bottom', dock === 'bottom');
-      document.body.classList.toggle('free', !dock);
+
+    /* ---------- liquid shape ----------
+       Drawn in a local frame where the screen edge is the right side (x = D),
+       then rotated/mirrored for the other edges. Two springs (depth, length)
+       drive it, so the drop pops out first and then stretches, with a little
+       overshoot. The concave fillets where it meets the edge are the ramp. */
+    const PAD = 14, FIL = 26, RAD = 26, NUB_D = 7, NUB_HL = 32;
+    const body = $('body'), sheenP = $('sheenP'), glowP = $('glowP'), orient = $('orient'), panel = $('panel');
+    const sp = { d: { x: 0, v: 0, k: 125, c: 14.5 }, l: { x: 0, v: 0, k: 82, c: 11.5 } };
+    let target = 0, dock = null, raf = 0, last = 0;
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const cl = (v, lo = 0, hi = 1) => Math.min(Math.max(v, lo), hi);
+    const mix = (c1, c2, t) => c1.map((v, i) => Math.round(lerp(v, c2[i], t)));
+
+    function frame() {
+      const W = innerWidth, H = innerHeight;
+      const vert = dock === 'left' || dock === 'right';
+      const Dw = vert ? W : H, Lw = vert ? H : W;
+      orient.setAttribute('transform',
+        dock === 'left' ? `matrix(-1 0 0 1 ${Dw} 0)`
+        : dock === 'top' ? `matrix(0 -1 1 0 0 ${Dw})`
+        : dock === 'bottom' ? 'matrix(0 1 1 0 0 0)' : '');
+      const hlMax = Lw / 2 - PAD - FIL, Dc = Dw - PAD;
+      const td = sp.d.x, tl = sp.l.x;
+      const d = cl(lerp(NUB_D, Dc, td), 3, Dw - 1.5);
+      const hl = cl(lerp(NUB_HL, hlMax, tl), 8, Lw / 2 - 2);
+      const r = Math.min(lerp(3.5, RAD, cl(tl)), d / 2, hl);
+      const f = Math.min(FIL * cl((Math.min(td, tl) - .12) / .5), Math.max(0, d - r - 1), Math.max(0, Lw / 2 - hl));
+      const cy = Lw / 2, top = cy - hl, bot = cy + hl, x0 = Dw - d;
+      const p = [
+        'M', Dw, top - f,
+        'A', f, f, 0, 0, 1, Dw - f, top,
+        'L', x0 + r, top, 'A', r, r, 0, 0, 0, x0, top + r,
+        'L', x0, bot - r, 'A', r, r, 0, 0, 0, x0 + r, bot,
+        'L', Dw - f, bot, 'A', f, f, 0, 0, 1, Dw, bot + f, 'Z',
+      ].join(' ');
+      [body, sheenP, glowP].forEach((e) => e.setAttribute('d', p));
+      const m = cl((Math.min(td, tl) - .18) / .5);
+      body.setAttribute('fill', 'rgb(' + mix([184, 232, 48], [20, 20, 23], m).join(',') + ')');
+      body.setAttribute('stroke', 'rgba(255,255,255,' + (m * .1).toFixed(3) + ')');
+      sheenP.setAttribute('opacity', m.toFixed(3));
+      glowP.setAttribute('opacity', m.toFixed(3));
+      // content rides in with the shape, fading up once it is nearly open
+      const open = cl((Math.min(td, tl) - .66) / .26);
+      panel.style.opacity = open.toFixed(3);
+      panel.style.visibility = open > 0.01 ? 'visible' : 'hidden';
+      const slide = (1 - open) * 26;
+      panel.style.transform = dock === 'right' ? `translateX(${slide}px)` : dock === 'left' ? `translateX(${-slide}px)`
+        : dock === 'top' ? `translateY(${-slide}px)` : dock === 'bottom' ? `translateY(${slide}px)` : '';
+    }
+    function tick(t) {
+      const dt = Math.min((t - last) / 1000 || .016, .032); last = t;
+      let busy = false;
+      for (const s of [sp.d, sp.l]) {
+        s.v += (-s.k * (s.x - target) - s.c * s.v) * dt;
+        s.x += s.v * dt;
+        if (Math.abs(s.x - target) > .0008 || Math.abs(s.v) > .0008) busy = true; else { s.x = target; s.v = 0; }
+      }
+      frame();
+      raf = busy ? requestAnimationFrame(tick) : 0;
+    }
+    function go() { if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); } }
+    window.addEventListener('resize', () => { frame(); });
+    frame();
+    window.floatApi.onView(({ dock: dk, expanded }) => {
+      dock = dk || null;
+      document.body.classList.toggle('docked-right', dk === 'right');
+      document.body.classList.toggle('docked-left', dk === 'left');
+      document.body.classList.toggle('docked-top', dk === 'top');
+      document.body.classList.toggle('docked-bottom', dk === 'bottom');
+      document.body.classList.toggle('free', !dk);
       document.body.classList.toggle('expanded', !!expanded);
+      target = expanded ? 1 : 0;
+      if (!dk) { sp.d.x = sp.l.x = 0; sp.d.v = sp.l.v = 0; }
+      frame(); go();
     });
     window.floatApi.onState((s) => {
       if (s === 'cleaning') return;
@@ -210,9 +298,10 @@
       fab.classList.remove('busy');
       cleanBtn.classList.remove('busy');
       cleanBtn.disabled = false;
+      $('cleanLbl').textContent = 'Clean all safe';
       const gb = s.freed / 1024 ** 3;
       freed.textContent = s.freed > 0
-        ? `Freed ${gb >= 0.1 ? gb.toFixed(1) + ' GB' : Math.round(s.freed / 1024 ** 2) + ' MB'}`
+        ? `Freed ${fmt(s.freed)}`
         : 'Nothing to clean';
       setTimeout(() => { freed.textContent = ''; }, 6000);
       loadInfo();
