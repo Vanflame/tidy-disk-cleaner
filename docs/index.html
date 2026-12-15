@@ -9,7 +9,7 @@
 <meta property="og:title" content="Tidy: a disk cleaner for Windows">
 <meta property="og:description" content="Scan, review, reclaim. A desktop disk cleaner for Windows that never deletes on scan and holds back anything personal.">
 <meta property="og:type" content="website">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23b8e830'/%3E%3Cpath d='M17.5 5 8 17.5h7.5L14.5 27 24 14.5h-7.5L17.5 5z' fill='none' stroke='%23121408' stroke-width='2.4' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="icon" href="assets/logo.png">
 <script>(function(){var d=document.documentElement;d.classList.add("js");var r=matchMedia("(prefers-reduced-motion: reduce)").matches,seen=false;try{seen=sessionStorage.getItem("tidy-splash")}catch(e){}if(r||seen){d.classList.add("go");return}d.classList.add("splash");try{sessionStorage.setItem("tidy-splash","1")}catch(e){}setTimeout(function(){d.classList.add("leave")},2900);setTimeout(function(){d.classList.remove("splash","leave");d.classList.add("go")},3800)})()</script>
 <style>
 @font-face{font-family:"Geist Variable";font-style:normal;font-weight:100 900;font-display:swap;src:url(assets/fonts/geist.woff2) format("woff2-variations");}
@@ -47,7 +47,7 @@ section[id],div[id]{scroll-margin-top:96px}
 
 /* ---------- nav ---------- */
 .logo{display:inline-flex;align-items:center;gap:10px;font-weight:600;font-size:18px;letter-spacing:-.02em}
-.logo-mark{width:30px;height:30px;border-radius:10px;background:var(--lime);color:#121408;display:grid;place-items:center;font-size:16px}
+.logo-mark{width:30px;height:30px;border-radius:10px;object-fit:contain;display:block}
 .logo-mark .i{stroke-width:2.4}
 .nav-links{display:flex;gap:6px}
 .nav-links a{padding:8px 14px;border-radius:999px;font-size:14px;color:var(--mute);transition:color .18s,background-color .18s}
@@ -369,7 +369,7 @@ h1{font-family:var(--cherry);font-weight:400;letter-spacing:-.005em;line-height:
 .nav.fl .nav-bg{opacity:1;transform:translate(-50%,0) scale(1)}
 .logo,.nav-right{pointer-events:auto;transition:transform .75s var(--ne)}
 .logo{font-family:var(--cherry);font-weight:400;font-size:30px;letter-spacing:0;color:#1a1412}
-.logo-mark{width:40px;height:40px;border-radius:13px;font-size:21px}
+.logo-mark{width:40px;height:40px;border-radius:13px;object-fit:contain;display:block}
 .logo-word{transition:opacity .25s ease .08s}
 .nav-right{display:flex;align-items:center;gap:22px;transform-origin:100% 50%}
 .nav-links a{color:#5c3826;font-weight:500}
@@ -378,7 +378,7 @@ h1{font-family:var(--cherry);font-weight:400;letter-spacing:-.005em;line-height:
 .nav.fl .logo-word{opacity:0;transition:opacity .2s ease}
 .nav.fl .nav-right{transform:translate(var(--rx,0),var(--ry,0)) scale(var(--rs,.88))}
 .nav.fl .nav-links{opacity:0;pointer-events:none;transform:translateX(16px);transition:opacity .18s ease,transform .75s var(--ne)}
-@media (max-width:900px){.nav-links{display:none}.nav-row{padding:14px 12px}.logo{font-size:24px}.logo-mark{width:34px;height:34px;font-size:18px}.nav-cta .btn-ghost{display:none}}
+@media (max-width:900px){.nav-links{display:none}.nav-row{padding:14px 12px}.logo{font-size:24px}.logo-mark{width:34px;height:34px}.nav-cta .btn-ghost{display:none}}
 /* page-wide desk layers */
 .steps{position:relative}
 .tube,.decos{position:absolute;top:0;bottom:0;left:50%;width:100vw;margin-left:-50vw;pointer-events:none}
@@ -495,7 +495,7 @@ html{scrollbar-width:none;-ms-overflow-style:none}html::-webkit-scrollbar,body::
 <header class="nav" id="nav">
   <div class="nav-bg lq" aria-hidden="true"></div>
   <nav class="nav-row" aria-label="Main">
-    <a class="logo" id="navLogo" href="#top" aria-label="Tidy home"><span class="logo-mark"><svg class="i"><use href="#i-zap"/></svg></span><span class="logo-word">Tidy</span></a>
+    <a class="logo" id="navLogo" href="#top" aria-label="Tidy home"><img class="logo-mark" src="assets/logo.png" alt=""><span class="logo-word">Tidy</span></a>
     <div class="nav-right" id="navRight">
       <div class="nav-links">
         <a href="#how">How it works</a>
@@ -744,7 +744,7 @@ html{scrollbar-width:none;-ms-overflow-style:none}html::-webkit-scrollbar,body::
   <i class="ft-glow" aria-hidden="true"></i>
   <div class="ft-in">
     <div class="ft-left">
-      <a class="ft-logo" href="#top"><span class="logo-mark"><svg class="i"><use href="#i-zap"/></svg></span><span>Tidy</span></a>
+      <a class="ft-logo" href="#top"><img class="logo-mark" src="assets/logo.png" alt=""><span>Tidy</span></a>
       <p>A desktop disk cleaner for Windows. Scan, review, reclaim, and nothing personal is deleted without your say.</p>
       <a class="ft-dl" href="https://github.com/Vanflame/disk-cleaner/releases/latest"><span>Download for Windows</span><span class="ft-arr"><svg class="i"><use href="#i-download"/></svg></span></a>
       <div class="ft-soc"><a href="https://github.com/Vanflame/disk-cleaner" aria-label="GitHub repository"><svg class="i"><use href="#i-github"/></svg></a></div>

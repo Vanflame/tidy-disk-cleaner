@@ -443,8 +443,10 @@ function setFloating(on) {
   if (!on && floatWin) floatWin.close();
 }
 
-// Tray icon: a lime dot drawn as raw BGRA pixels so no asset file is needed.
+// Tray icon: the app icon from the exe; a lime dot drawn as raw BGRA pixels as fallback.
 function trayIcon() {
+  const exeIcon = nativeImage.createFromPath(app.getPath('exe'));
+  if (!exeIcon.isEmpty()) return exeIcon.resize({ width: 16, height: 16 });
   const S = 16;
   const buf = Buffer.alloc(S * S * 4);
   for (let y = 0; y < S; y++) {
