@@ -201,9 +201,27 @@ function saveSettings() {
   try { fs.writeFileSync(settingsFile(), JSON.stringify(settings, null, 2)); } catch { /* best effort */ }
 }
 
+// Windows groups toasts under the AppUserModelID; it must match build.appId so the
+// header reads "Tidy" with the app icon instead of "electron.app.Tidy".
+if (process.platform === 'win32') app.setAppUserModelId('app.tidy.cleaner');
+
+function sizeText(bytes) {
+  const gb = bytes / 1024 ** 3;
+  return gb >= 0.1 ? `${gb.toFixed(1)} GB` : `${Math.max(1, Math.round(bytes / 1024 ** 2))} MB`;
+}
+
 function notify(title, body) {
   if (!settings.notifications || !Notification.isSupported()) return;
-  new Notification({ title, body }).show();
+  const icon = nativeImage.createFromPath(path.join(__dirname, 'logo.png'));
+  const n = new Notification({ title, body, icon: icon.isEmpty() ? undefined : icon });
+  n.on('click', () => showMainWindow());
+  n.show();
+}
+
+// "quick" or "scheduled": one place so every toast reads the same.
+function notifyCleaned(kind, freed) {
+  const title = kind === 'scheduled' ? 'Daily cleanup finished' : 'Quick clean finished';
+  notify(title, freed > 0 ? `Freed ${sizeText(freed)} of junk. Tap to open Tidy.` : 'Nothing to clean right now. Your drive is already tidy.');
 }
 
 // One-tap clean: every non-review category except actions (hibernate) which
@@ -228,7 +246,7 @@ setInterval(async () => {
   settings.lastScheduledRun = today;
   saveSettings();
   const freed = await quickClean();
-  notify('Tidy: scheduled cleanup done', `Freed ${(freed / 1024 ** 3).toFixed(1)} GB of junk.`);
+  notifyCleaned('scheduled', freed);
 }, 30000);
 
 let floatWin;
@@ -479,7 +497,7 @@ function createTray() {
       label: 'Quick clean',
       click: async () => {
         const freed = await quickClean();
-        notify('Tidy: quick clean done', `Freed ${(freed / 1024 ** 3).toFixed(1)} GB of junk.`);
+        notifyCleaned('quick', freed);
       },
     },
     { type: 'separator' },
@@ -615,7 +633,7 @@ app.whenReady().then(() => {
     const freed = await quickClean();
     win?.webContents.send('quick-clean-done', freed);
     floatWin?.webContents.send('float-state', { freed });
-    notify('Tidy: quick clean done', `Freed ${(freed / 1024 ** 3).toFixed(1)} GB of junk.`);
+    notifyCleaned('quick', freed);
   });
 
   loadSettings();

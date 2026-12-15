@@ -1,6 +1,6 @@
 {
   "name": "tidy",
-  "version": "1.6.4",
+  "version": "1.6.5",
   "description": "Desktop disk cleaner",
   "license": "MIT",
   "main": "src/main/main.cjs",
