@@ -45,12 +45,12 @@
     background: #17171a;
     box-shadow: 0 18px 48px rgba(0,0,0,.6), inset 0 0 0 1px rgba(255,255,255,.09);
   }
-  body.docked-right.expanded #sliver { top: 0; right: 6px; bottom: 0; left: 0; width: auto; height: auto; border-radius: 22px; }
-  body.docked-left.expanded #sliver { top: 0; right: 0; bottom: 0; left: 6px; width: auto; height: auto; border-radius: 22px; }
-  body.docked-top.expanded #sliver { top: 0; right: 0; bottom: 6px; left: 0; width: auto; height: auto; border-radius: 22px; }
-  body.docked-bottom.expanded #sliver { top: 6px; right: 0; bottom: 0; left: 0; width: auto; height: auto; border-radius: 22px; }
+  body.docked-right.expanded #sliver { top: 0; right: 0; bottom: 0; left: 0; width: auto; height: auto; border-radius: 26px; }
+  body.docked-left.expanded #sliver { top: 0; right: 0; bottom: 0; left: 0; width: auto; height: auto; border-radius: 26px; }
+  body.docked-top.expanded #sliver { top: 0; right: 0; bottom: 0; left: 0; width: auto; height: auto; border-radius: 26px; }
+  body.docked-bottom.expanded #sliver { top: 0; right: 0; bottom: 0; left: 0; width: auto; height: auto; border-radius: 26px; }
 
-  /* ---- panel content: rounded ramp card, fades in over the morphing nub ---- */
+  /* ---- panel content: attached to the edge with a curved neck ---- */
   #panel {
     display: flex; position: absolute; z-index: 3;
     border-radius: 22px;
@@ -58,10 +58,10 @@
     color: #f3f3f5; visibility: hidden; opacity: 0;
     transition: opacity .18s ease-out .14s, visibility 0s .36s;
   }
-  body.docked-right #panel { top: 0; right: 6px; bottom: 0; left: 0; }
-  body.docked-left #panel { top: 0; right: 0; bottom: 0; left: 6px; }
-  body.docked-top #panel { top: 0; right: 0; bottom: 6px; left: 0; flex-direction: row; align-items: center; }
-  body.docked-bottom #panel { top: 6px; right: 0; bottom: 0; left: 0; flex-direction: row; align-items: center; }
+  body.docked-right #panel { inset: 0; padding-right: 26px; }
+  body.docked-left #panel { inset: 0; padding-left: 26px; }
+  body.docked-top #panel { inset: 0; padding-bottom: 26px; flex-direction: row; align-items: center; }
+  body.docked-bottom #panel { inset: 0; padding-top: 26px; flex-direction: row; align-items: center; }
   body.free #panel { display: none; }
   body.expanded #panel { visibility: visible; opacity: 1; transition: opacity .18s ease-out .12s; }
 
@@ -83,6 +83,21 @@
   #panel .clean:active { transform: scale(.97); }
   #panel .clean:disabled { opacity: .6; cursor: default; }
   #panel .note { font-size: 12px; color: #8a8a95; line-height: 1.5; }
+  #panel .sect { font-size: 11px; font-weight: 600; letter-spacing: .6px; text-transform: uppercase; color: #6f6f7a; }
+  #panel .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  body.docked-top #panel .chips, body.docked-bottom #panel .chips { display: none; }
+  #panel .chip {
+    font-size: 11px; color: #d7d7de; background: rgba(255,255,255,.06);
+    border: 1px solid rgba(255,255,255,.07); border-radius: 999px; padding: 4px 10px;
+  }
+  #panel .stats { display: flex; gap: 8px; }
+  body.docked-top #panel .stats, body.docked-bottom #panel .stats { display: none; }
+  #panel .stat {
+    flex: 1; background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.06);
+    border-radius: 14px; padding: 10px 12px; min-width: 0;
+  }
+  #panel .stat b { display: block; font-size: 14px; font-weight: 600; color: #f3f3f5; font-variant-numeric: tabular-nums; }
+  #panel .stat span { font-size: 10.5px; color: #8a8a95; }
   #panel .freed { font-size: 13px; color: #b8e830; font-variant-numeric: tabular-nums; min-height: 16px; }
   #panel .foot { margin-top: auto; display: flex; gap: 12px; }
   body.docked-top #panel .foot, body.docked-bottom #panel .foot { margin-top: 0; margin-left: auto; }
@@ -116,6 +131,13 @@
       Clean all safe categories
     </button>
     <div class="freed" id="freed"></div>
+    <div class="stats">
+      <div class="stat"><b id="stFreed">—</b><span>Freed last run</span></div>
+      <div class="stat"><b id="stWhen">—</b><span>Last clean</span></div>
+      <div class="stat"><b id="stAuto">—</b><span>Auto clean</span></div>
+    </div>
+    <div class="sect">Safe categories</div>
+    <div class="chips" id="chips"></div>
     <div class="note">Temp files, caches and crash dumps. Review items are never touched.</div>
     <div class="foot">
       <a id="openApp">Open Tidy</a>
@@ -169,6 +191,19 @@
       if (dragging) { window.floatApi.dragEnd(); down = null; dragging = false; }
     });
 
+    function loadInfo() {
+      window.floatApi.info().then((i) => {
+        const chips = document.getElementById('chips');
+        chips.innerHTML = (i.categories || []).map((c) => `<span class="chip">${c}</span>`).join('');
+        const l = i.lastClean;
+        document.getElementById('stFreed').textContent = l && l.freed > 0
+          ? (l.freed / 1024 ** 3 >= 0.1 ? (l.freed / 1024 ** 3).toFixed(1) + ' GB' : Math.round(l.freed / 1024 ** 2) + ' MB')
+          : 'None yet';
+        document.getElementById('stWhen').textContent = l ? new Date(l.at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Never';
+        document.getElementById('stAuto').textContent = i.autoClean ? i.autoClean : 'Off';
+      });
+    }
+    loadInfo();
     window.floatApi.onView(({ dock, expanded }) => {
       document.body.classList.toggle('docked-right', dock === 'right');
       document.body.classList.toggle('docked-left', dock === 'left');
@@ -188,6 +223,7 @@
         ? `Freed ${gb >= 0.1 ? gb.toFixed(1) + ' GB' : Math.round(s.freed / 1024 ** 2) + ' MB'}`
         : 'Nothing to clean';
       setTimeout(() => { freed.textContent = ''; }, 6000);
+      loadInfo();
     });
   </script>
 </body>

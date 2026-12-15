@@ -1,6 +1,6 @@
 {
   "name": "disk-cleaner",
-  "version": "1.5.5",
+  "version": "1.5.6",
   "description": "Desktop disk cleaner",
   "main": "src/main/main.cjs",
   "scripts": {

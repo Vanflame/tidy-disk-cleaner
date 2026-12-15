@@ -185,6 +185,7 @@ const DEFAULT_SETTINGS = {
   floatEdge: 'right',
   floatPos: null,
   lastScheduledRun: null,
+  lastClean: null,
 };
 let settings = { ...DEFAULT_SETTINGS };
 
@@ -212,6 +213,8 @@ const safeCategories = () => CATEGORIES.filter((c) => !c.review && c.mode !== 'a
 async function quickClean() {
   let freed = 0;
   for (const cat of safeCategories()) freed += (await cleanCategory(cat)).freed;
+  settings.lastClean = { at: new Date().toISOString(), freed };
+  saveSettings();
   return freed;
 }
 
@@ -595,6 +598,11 @@ app.whenReady().then(() => {
     floatAdjusting = false;
     floatEvaluateDock();
   });
+  ipcMain.handle('float-info', () => ({
+    categories: safeCategories().map((c) => c.name),
+    lastClean: settings.lastClean,
+    autoClean: settings.scheduleEnabled ? settings.scheduleTime : null,
+  }));
   ipcMain.on('float-clean', async () => {
     floatWin?.webContents.send('float-state', 'cleaning');
     const freed = await quickClean();
