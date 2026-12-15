@@ -283,6 +283,29 @@ function floatSetBounds(b) {
   setTimeout(() => { floatAdjusting = false; }, 300);
 }
 
+// Animated bounds: ease-out cubic over ~170ms so the panel slides rather than
+// popping in and out with a flicker.
+function floatAnimateTo(b, ms = 170) {
+  if (!floatWin) return;
+  floatAdjusting = true;
+  const from = floatWin.getBounds();
+  const t0 = Date.now();
+  const step = () => {
+    if (!floatWin) return;
+    const k = Math.min(1, (Date.now() - t0) / ms);
+    const e = 1 - Math.pow(1 - k, 3);
+    floatWin.setBounds({
+      x: Math.round(from.x + (b.x - from.x) * e),
+      y: Math.round(from.y + (b.y - from.y) * e),
+      width: Math.round(from.width + (b.width - from.width) * e),
+      height: Math.round(from.height + (b.height - from.height) * e),
+    });
+    if (k < 1) setTimeout(step, 8);
+    else setTimeout(() => { floatAdjusting = false; }, 60);
+  };
+  step();
+}
+
 function floatSendDock() {
   floatWin?.webContents.send('float-dock', floatDock);
   floatWin?.webContents.send('float-view', { dock: floatDock, expanded: floatExpanded });
@@ -306,7 +329,7 @@ setInterval(() => {
     if (near >= -4 && near <= EDGE_NEAR && Math.abs(along - c) <= TAB) {
       floatExpanded = true;
       floatCollapseAt = 0;
-      floatSetBounds(expandBounds(floatDock, wa, c));
+      floatAnimateTo(expandBounds(floatDock, wa, c));
       floatSendDock();
     }
   } else {
@@ -317,7 +340,7 @@ setInterval(() => {
       floatCollapseAt = 0;
       floatExpanded = false;
       const c = vert ? b.y + b.height / 2 : b.x + b.width / 2;
-      floatSetBounds(dockBounds(floatDock, wa, c));
+      floatAnimateTo(dockBounds(floatDock, wa, c));
       floatSendDock();
     }
   }
@@ -573,7 +596,7 @@ app.whenReady().then(() => {
     const b = floatWin.getBounds();
     const wa = screen.getDisplayNearestPoint({ x: b.x + b.width / 2, y: b.y + b.height / 2 }).workArea;
     const c = verticalEdge(floatDock) ? b.y + b.height / 2 : b.x + b.width / 2;
-    floatSetBounds(dockBounds(floatDock, wa, c));
+    floatAnimateTo(dockBounds(floatDock, wa, c));
     floatSendDock();
   });
   ipcMain.on('float-drag-start', () => {
