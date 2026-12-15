@@ -42,12 +42,13 @@
     color: #f3f3f5; visibility: hidden;
     transition: transform .3s cubic-bezier(.22,.9,.3,1), visibility 0s .3s;
   }
-  body.expanded #panel { transform: none; visibility: visible; transition: transform .3s cubic-bezier(.22,.9,.3,1); }
   body.docked-right #panel { transform: translateX(103%); border-radius: 16px 0 0 16px; border-right: none; }
   body.docked-left #panel { transform: translateX(-103%); border-radius: 0 16px 16px 0; border-left: none; }
   body.docked-top #panel { transform: translateY(-103%); border-radius: 0 0 16px 16px; border-top: none; flex-direction: row; align-items: center; }
   body.docked-bottom #panel { transform: translateY(103%); border-radius: 16px 16px 0 0; border-bottom: none; flex-direction: row; align-items: center; }
   body.free #panel { display: none; }
+  /* Must come after the edge rules: same specificity, later declaration wins. */
+  body.expanded #panel { transform: none; visibility: visible; transition: transform .3s cubic-bezier(.22,.9,.3,1); }
 
   #panel .head { display: flex; align-items: center; gap: 8px; cursor: grab; }
   #panel .head:active { cursor: grabbing; }
@@ -75,7 +76,7 @@
 </style>
 </head>
 <body class="free">
-  <div id="sliver" title="Tidy"></div>
+  <div id="sliver"></div>
 
   <div id="fab" title="Tidy: one-tap clean. Drag to move, right-click for options.">
     <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#b8e830" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
