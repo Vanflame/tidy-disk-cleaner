@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Activity, LayoutGrid, Settings2, ShieldAlert, Sparkles, Zap } from 'lucide-react';
+import { Activity, LayoutGrid, Settings2, ShieldAlert, Sparkles } from 'lucide-react';
+import logo from '../assets/logo.png';
 import type { LucideIcon } from 'lucide-react';
 
 export type View = 'overview' | 'cleanup' | 'review' | 'activity' | 'settings';
@@ -28,9 +29,7 @@ export default function Sidebar({ view, onView, safeBytes, canClean, busy, onCle
   return (
     <aside className="drag flex w-[244px] shrink-0 flex-col border-r border-line px-4 pb-4 pt-5">
       <div className="no-drag mb-8 flex items-center gap-2.5 px-1">
-        <span className="grid h-8 w-8 place-items-center rounded-[10px] bg-lime text-[#121408]">
-          <Zap size={17} strokeWidth={2.4} />
-        </span>
+        <img src={logo} alt="" className="h-8 w-8 rounded-[10px]" draggable={false} />
         <span className="text-[17px] font-medium tracking-tight">Tidy</span>
       </div>
 
