@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, Loader2, RefreshCw } from 'lucide-react';
+import { CheckCircle2, Loader2 } from 'lucide-react';
 import type { CategoryMeta, ScanResult } from './api.d';
 import { fmt, fmtParts, SHORT } from './lib';
 import Sidebar, { type View } from './components/Sidebar';
 import { BarChart, Donut } from './components/Charts';
 import CleanupTable from './components/CleanupTable';
+import ScanBar from './components/ScanBar';
 import ReviewModal from './components/ReviewModal';
 
 interface LogEntry { at: number; text: string; bytes: number }
@@ -32,6 +33,8 @@ export default function App() {
     try { return JSON.parse(localStorage.getItem('tidy:scans') ?? '{}'); } catch { return {}; }
   });
   const [scanning, setScanning] = useState(false);
+  const [done, setDone] = useState<Set<string>>(new Set());
+  const [lastScan, setLastScan] = useState<number | null>(() => Number(localStorage.getItem('tidy:scannedAt')) || null);
   const [cleaningId, setCleaningId] = useState<string | null>(null);
   const [bulk, setBulk] = useState(false);
   const [reviewCat, setReviewCat] = useState<CategoryMeta | null>(null);
@@ -44,10 +47,14 @@ export default function App() {
 
   const scanAll = useCallback(async () => {
     setScanning(true);
+    setDone(new Set());
     try {
       const fresh = await window.cleaner.scanAll();
       setScans(fresh);
       localStorage.setItem('tidy:scans', JSON.stringify(fresh));
+      const now = Date.now();
+      localStorage.setItem('tidy:scannedAt', String(now));
+      setLastScan(now);
     } finally {
       setScanning(false);
       refreshDrive();
@@ -57,7 +64,10 @@ export default function App() {
   useEffect(() => {
     window.cleaner.listCategories().then(setCats);
     refreshDrive();
-    const off = window.cleaner.onScanProgress(({ id, result }) => setScans((s) => ({ ...s, [id]: result })));
+    const off = window.cleaner.onScanProgress(({ id, result }) => {
+      setScans((s) => ({ ...s, [id]: result }));
+      setDone((d) => new Set(d).add(id));
+    });
     if (!started.current) { started.current = true; scanAll(); }
     return off;
   }, [refreshDrive, scanAll]);
@@ -116,7 +126,7 @@ export default function App() {
 
   const table = (lock?: 'safe' | 'review') => (
     <CleanupTable
-      cats={cats} scans={scans} scanning={scanning} cleaningId={cleaningId} lock={lock}
+      cats={cats} scans={scans} scanning={scanning} done={done} cleaningId={cleaningId} lock={lock}
       onClean={(c) => clean(c)} onReview={setReviewCat}
     />
   );
@@ -138,15 +148,18 @@ export default function App() {
             <span className="pill pill-mute !h-9 !px-4 !text-[12px]">
               C: <b className="mx-1.5 font-medium text-ink">{drive ? fmt(drive.free) : '...'}</b> free
             </span>
-            <button className="btn btn-ghost" onClick={scanAll} disabled={scanning || bulk}>
-              <RefreshCw size={14} className={scanning ? 'spin' : ''} />
-              {scanning ? 'Scanning' : 'Rescan'}
-            </button>
           </div>
         </header>
 
         <div className="flex-1 overflow-y-auto px-8 pb-8">
           <div className="mx-auto flex max-w-[1080px] flex-col gap-5">
+            {view !== 'activity' && (
+              <ScanBar
+                scanning={scanning} done={done.size} total={cats.length} lastScan={lastScan}
+                waiting={cats.filter((c) => !done.has(c.id)).map((c) => c.name)}
+                disabled={scanning || bulk || cleaningId !== null} onScan={scanAll}
+              />
+            )}
             {view === 'overview' && (
               <>
                 <div className="grid grid-cols-4 gap-4">

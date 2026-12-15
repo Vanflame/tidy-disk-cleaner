@@ -9,13 +9,14 @@ interface Props {
   cats: CategoryMeta[];
   scans: Record<string, ScanResult>;
   scanning: boolean;
+  done: Set<string>;
   cleaningId: string | null;
   lock?: Filter;
   onClean: (c: CategoryMeta) => void;
   onReview: (c: CategoryMeta) => void;
 }
 
-export default function CleanupTable({ cats, scans, scanning, cleaningId, lock, onClean, onReview }: Props) {
+export default function CleanupTable({ cats, scans, scanning, done, cleaningId, lock, onClean, onReview }: Props) {
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
   const [asc, setAsc] = useState(false);
@@ -68,7 +69,7 @@ export default function CleanupTable({ cats, scans, scanning, cleaningId, lock, 
       {rows.map((c, i) => {
         const res = scans[c.id];
         const Icon = ICONS[c.id];
-        const pending = !res && scanning;
+        const pending = scanning && !done.has(c.id);
         const busy = cleaningId === c.id;
         const empty = res && res.bytes === 0;
         return (
@@ -81,7 +82,7 @@ export default function CleanupTable({ cats, scans, scanning, cleaningId, lock, 
             </div>
             <span className={`pill w-fit ${c.review ? 'pill-warn' : 'pill-mute'}`}>{c.review ? 'Review' : 'Safe'}</span>
             <span className="text-right text-[14px] tabular-nums">
-              {pending ? <span className="shimmer ml-auto block h-3 w-14" /> : res ? fmt(res.bytes) : '-'}
+              {res ? <span className={pending ? 'text-mute' : ''}>{fmt(res.bytes)}</span> : pending ? <span className="shimmer ml-auto block h-3 w-14" /> : '-'}
             </span>
             <span>
               {pending ? <span className="pill pill-mute">Scanning</span>

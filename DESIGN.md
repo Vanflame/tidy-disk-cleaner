@@ -80,6 +80,7 @@ border. Contrast of `mute` on `bg` is 5.2:1, above the 4.5:1 minimum.
 | Nav item | 40px row. Active has a 6% white fill and a 3px violet marker on the sidebar edge. |
 | Pill | 22px, 11px text. `good`, `warn`, `bad`, `mute`. |
 | Chip | 28px segmented filter option, active is a 9% white fill. |
+| Scan bar | Full-width panel at the top of Overview, Safe cleanup and Needs review. Left: 56px icon chip (spinner while scanning). Middle: title, 8px lime progress bar, and a one-line status. Right: the 52px primary scan button (`btn-lg`). While scanning the title reads "Scanning N of 18", the percentage is categories finished over total, and the status line names what is still running ("Waiting on X, Y and N more"). The bar width is a minimum of 3% so it never looks stuck at zero. After a scan it shows "Scan complete" and the last scan time. |
 | Stat tile | Label, value with muted unit, optional status pill. |
 | Bar chart | Eight rounded 18px bars, hovered or tallest bar is a violet gradient with a glow, others are 45% violet fading out. Tooltip sits beside the bar, flipping left for the right half. Dashed gridlines at 25% steps. |
 | Donut | 20px stroke, rounded caps with 4px gaps. In use `#3b3b44`, reclaimable lime, free violet. Percentage used in the center. |
