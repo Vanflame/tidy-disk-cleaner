@@ -234,6 +234,7 @@ let floatDock = null;        // 'left' | 'right' | 'top' | 'bottom' | null (free
 let floatExpanded = false;
 let floatAdjusting = false;  // suppress 'moved' handling during programmatic bounds
 let floatCollapseAt = 0;
+let floatDrag = null;        // {dx, dy} cursor grab offset while dragging
 
 // Docked, the widget shrinks to a thin lime sliver on the chosen screen edge.
 // The main process watches the cursor and only slides the full button out
@@ -285,7 +286,7 @@ function floatSendDock() {
 // Cursor watcher: reveal the button only when the pointer nears the sliver,
 // tuck it back shortly after the pointer leaves the expanded window.
 setInterval(() => {
-  if (!floatWin || !floatDock || floatAdjusting || !app.isReady()) return;
+  if (!floatWin || !floatDock || floatAdjusting || floatDrag || !app.isReady()) return;
   const b = floatWin.getBounds();
   const wa = screen.getDisplayNearestPoint({ x: b.x + b.width / 2, y: b.y + b.height / 2 }).workArea;
   const p = screen.getCursorScreenPoint();
@@ -314,6 +315,14 @@ setInterval(() => {
     }
   }
 }, 150);
+
+// Manual drag: app-region dragging is unreliable on tiny transparent windows,
+// so the renderer reports press/release and we track the cursor at ~60fps.
+setInterval(() => {
+  if (!floatDrag || !floatWin) return;
+  const p = screen.getCursorScreenPoint();
+  floatWin.setPosition(Math.round(p.x - floatDrag.dx), Math.round(p.y - floatDrag.dy));
+}, 16);
 
 // Drag near any screen edge to dock there; drag away to float free.
 function floatEvaluateDock() {
@@ -389,7 +398,8 @@ function createFloat() {
     floatWin.setPosition(saved.x, saved.y);
   } else {
     const edge = settings.floatEdge && settings.floatEdge !== 'floating' ? settings.floatEdge : 'right';
-    const wa = screen.getPrimaryDisplay().workArea;
+    // Dock on the display the cursor is on, so it lands where the user is looking.
+    const wa = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
     floatDock = edge;
     const c = verticalEdge(edge) ? wa.y + wa.height / 2 : wa.x + wa.width / 2;
     floatSetBounds(dockBounds(edge, wa, c));
@@ -547,6 +557,19 @@ app.whenReady().then(() => {
     return { freed };
   });
   ipcMain.on('float-menu', floatContextMenu);
+  ipcMain.on('float-drag-start', () => {
+    if (!floatWin) return;
+    const p = screen.getCursorScreenPoint();
+    const [x, y] = floatWin.getPosition();
+    floatDrag = { dx: p.x - x, dy: p.y - y };
+    floatAdjusting = true; // pause dock polling while dragging
+  });
+  ipcMain.on('float-drag-end', () => {
+    if (!floatDrag) return;
+    floatDrag = null;
+    floatAdjusting = false;
+    floatEvaluateDock();
+  });
   ipcMain.on('float-clean', async () => {
     floatWin?.webContents.send('float-state', 'cleaning');
     const freed = await quickClean();

@@ -13,13 +13,12 @@
     width: 72px; height: 72px; border-radius: 50%;
     background: #17171a; border: 1px solid rgba(255,255,255,.09);
     box-shadow: 0 12px 32px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.06);
-    display: grid; place-items: center; cursor: pointer;
-    -webkit-app-region: drag;
+    display: grid; place-items: center; cursor: grab;
     transition: transform .15s ease-out, box-shadow .15s ease-out;
   }
   #fab:hover { transform: translateY(-2px) scale(1.04); }
-  #fab:active { transform: scale(.94); }
-  #fab svg { -webkit-app-region: no-drag; pointer-events: none; }
+  #fab:active { transform: scale(.94); cursor: grabbing; }
+  #fab svg { pointer-events: none; }
   #fab.busy svg { animation: spin 1s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
   #label {
@@ -34,6 +33,7 @@
     width: 100%; height: 100%; border-radius: 0;
     border: none; box-shadow: none;
     background: rgba(184,232,48,.75);
+    cursor: grab;
   }
   body.docked-right #fab { border-radius: 4px 0 0 4px; }
   body.docked-left #fab { border-radius: 0 4px 4px 0; }
@@ -43,7 +43,7 @@
 </style>
 </head>
 <body>
-  <div id="fab" title="Tidy: one-tap clean">
+  <div id="fab" title="Tidy: one-tap clean. Drag to move, right-click for options.">
     <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#b8e830" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
       <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
     </svg>
@@ -53,8 +53,35 @@
     const fab = document.getElementById('fab');
     const label = document.getElementById('label');
     let busy = false;
+    let down = null, dragging = false;
+
+    fab.addEventListener('mousedown', (e) => {
+      down = { x: e.screenX, y: e.screenY };
+      dragging = false;
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (down && !dragging && Math.hypot(e.screenX - down.x, e.screenY - down.y) > 4) {
+        dragging = true;
+        window.floatApi.dragStart();
+      }
+    });
+    window.addEventListener('mouseup', () => {
+      if (!down) return;
+      if (dragging) window.floatApi.dragEnd();
+      down = null;
+      setTimeout(() => { dragging = false; }, 0);
+    });
+    // If the pointer whips off the window mid-drag, end the drag rather than
+    // leaving the window glued to the cursor.
+    document.body.addEventListener('mouseleave', () => {
+      if (dragging) {
+        window.floatApi.dragEnd();
+        down = null;
+        dragging = false;
+      }
+    });
     fab.addEventListener('click', () => {
-      if (busy) return;
+      if (busy || dragging) return;
       busy = true;
       fab.classList.add('busy');
       label.textContent = '...';
