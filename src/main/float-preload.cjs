@@ -3,6 +3,8 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('floatApi', {
   clean: () => ipcRenderer.send('float-clean'),
   menu: () => ipcRenderer.send('float-menu'),
+  open: () => ipcRenderer.send('float-open'),
+  hide: () => ipcRenderer.send('float-hide'),
   dragStart: () => ipcRenderer.send('float-drag-start'),
   dragEnd: () => ipcRenderer.send('float-drag-end'),
   onState: (cb) => {
@@ -10,9 +12,9 @@ contextBridge.exposeInMainWorld('floatApi', {
     ipcRenderer.on('float-state', handler);
     return () => ipcRenderer.removeListener('float-state', handler);
   },
-  onDock: (cb) => {
-    const handler = (_e, dock) => cb(dock);
-    ipcRenderer.on('float-dock', handler);
-    return () => ipcRenderer.removeListener('float-dock', handler);
+  onView: (cb) => {
+    const handler = (_e, view) => cb(view);
+    ipcRenderer.on('float-view', handler);
+    return () => ipcRenderer.removeListener('float-view', handler);
   },
 });

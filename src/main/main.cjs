@@ -237,11 +237,13 @@ let floatCollapseAt = 0;
 let floatDrag = null;        // {dx, dy} cursor grab offset while dragging
 
 // Docked, the widget shrinks to a thin lime sliver on the chosen screen edge.
-// The main process watches the cursor and only slides the full button out
-// when the pointer comes near that spot, like an auto-hidden edge nudge.
-const FLOAT_W = 92, FLOAT_H = 104;
-const NUB = 6, TAB = 64;
-const EDGE_NEAR = 48;   // px from the edge that reveals the button
+// When the cursor nears it, a quick-clean panel slides out, like the Edge
+// sidebar flyout. Undocked it stays a small round button.
+const FLOAT_W = 92, FLOAT_H = 104;   // free-floating button size
+const NUB = 6, TAB = 64;             // docked sliver: 6px thick, 64px long
+const PANEL_W = 280, PANEL_H = 480;  // expanded side panel (vertical edges)
+const PANEL_TW = 340, PANEL_TH = 200;// expanded panel on top/bottom edges
+const EDGE_NEAR = 48;   // px from the edge that reveals the panel
 const DOCK_DIST = 40;   // drag distance that snaps to an edge
 const COLLAPSE_MS = 450;
 
@@ -263,14 +265,16 @@ function dockBounds(edge, wa, c) {
 }
 
 function expandBounds(edge, wa, c) {
-  const len = verticalEdge(edge) ? FLOAT_H : FLOAT_W;
-  const lo = verticalEdge(edge) ? wa.y : wa.x;
-  const hi = lo + (verticalEdge(edge) ? wa.height : wa.width) - len;
-  const off = clamp(c - len / 2, lo, hi);
-  if (edge === 'right') return { x: wa.x + wa.width - FLOAT_W, y: off, width: FLOAT_W, height: FLOAT_H };
-  if (edge === 'left') return { x: wa.x, y: off, width: FLOAT_W, height: FLOAT_H };
-  if (edge === 'top') return { x: off, y: wa.y, width: FLOAT_W, height: FLOAT_H };
-  return { x: off, y: wa.y + wa.height - FLOAT_H, width: FLOAT_W, height: FLOAT_H };
+  if (verticalEdge(edge)) {
+    const h = Math.min(PANEL_H, wa.height - 48);
+    const y = clamp(c - h / 2, wa.y + 24, wa.y + wa.height - 24 - h);
+    const x = edge === 'right' ? wa.x + wa.width - PANEL_W : wa.x;
+    return { x, y, width: PANEL_W, height: h };
+  }
+  const w = Math.min(PANEL_TW, wa.width - 48);
+  const x = clamp(c - w / 2, wa.x + 24, wa.x + wa.width - 24 - w);
+  const y = edge === 'top' ? wa.y : wa.y + wa.height - PANEL_TH;
+  return { x, y, width: w, height: PANEL_TH };
 }
 
 function floatSetBounds(b) {
@@ -281,6 +285,7 @@ function floatSetBounds(b) {
 
 function floatSendDock() {
   floatWin?.webContents.send('float-dock', floatDock);
+  floatWin?.webContents.send('float-view', { dock: floatDock, expanded: floatExpanded });
 }
 
 // Cursor watcher: reveal the button only when the pointer nears the sliver,
@@ -302,6 +307,7 @@ setInterval(() => {
       floatExpanded = true;
       floatCollapseAt = 0;
       floatSetBounds(expandBounds(floatDock, wa, c));
+      floatSendDock();
     }
   } else {
     const inside = p.x >= b.x - 10 && p.x <= b.x + b.width + 10 && p.y >= b.y - 10 && p.y <= b.y + b.height + 10;
@@ -312,6 +318,7 @@ setInterval(() => {
       floatExpanded = false;
       const c = vert ? b.y + b.height / 2 : b.x + b.width / 2;
       floatSetBounds(dockBounds(floatDock, wa, c));
+      floatSendDock();
     }
   }
 }, 150);
@@ -557,6 +564,17 @@ app.whenReady().then(() => {
     return { freed };
   });
   ipcMain.on('float-menu', floatContextMenu);
+  ipcMain.on('float-open', showMainWindow);
+  ipcMain.on('float-hide', () => {
+    if (!floatWin || !floatDock || !floatExpanded) return;
+    floatExpanded = false;
+    floatCollapseAt = 0;
+    const b = floatWin.getBounds();
+    const wa = screen.getDisplayNearestPoint({ x: b.x + b.width / 2, y: b.y + b.height / 2 }).workArea;
+    const c = verticalEdge(floatDock) ? b.y + b.height / 2 : b.x + b.width / 2;
+    floatSetBounds(dockBounds(floatDock, wa, c));
+    floatSendDock();
+  });
   ipcMain.on('float-drag-start', () => {
     if (!floatWin) return;
     const p = screen.getCursorScreenPoint();

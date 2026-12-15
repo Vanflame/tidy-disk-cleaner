@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tidy: a disk cleaner for Windows</title>
+<meta name="description" content="Tidy scans caches, temp files and crash dumps on your C: drive and clears them in a couple of clicks. Anything that might be yours waits for your review.">
+<meta name="theme-color" content="#eceee3">
+<meta property="og:title" content="Tidy: a disk cleaner for Windows">
+<meta property="og:description" content="Scan, review, reclaim. A desktop disk cleaner for Windows that never deletes on scan and holds back anything personal.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23b8e830'/%3E%3Cpath d='M17.5 5 8 17.5h7.5L14.5 27 24 14.5h-7.5L17.5 5z' fill='none' stroke='%23121408' stroke-width='2.4' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+@font-face{font-family:"Inter Variable";font-style:normal;font-weight:100 900;font-display:swap;src:url(assets/fonts/inter-latin-wght-normal.woff2) format("woff2-variations");}
+
+:root{
+  --paper:#eceee3; --paper-2:#e2e6d4; --card:#f8f9f2;
+  --ink:#111113; --ink-2:#2a2a31; --mute:#5c5d66;
+  --graphite:#17171a; --bg:#111113;
+  --lime:#b8e830; --lime-deep:#7fa10e; --violet:#c68cf8; --amber:#f4b04b; --rose:#f0707a;
+  --line:rgba(17,17,19,.1);
+  --ease:cubic-bezier(.23,1,.32,1);
+  --font:"Inter Variable","Segoe UI Variable","Segoe UI",system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{
+  font-family:var(--font);font-feature-settings:"cv11","ss01";color:var(--ink);line-height:1.5;
+  -webkit-font-smoothing:antialiased;overflow-x:hidden;
+  background:
+    radial-gradient(900px 600px at 8% 4%,rgba(184,232,48,.28),transparent 70%),
+    radial-gradient(800px 640px at 96% 18%,rgba(198,140,248,.22),transparent 70%),
+    radial-gradient(1000px 700px at 50% 62%,rgba(244,176,75,.14),transparent 70%),
+    radial-gradient(rgba(17,17,19,.09) 1px,transparent 1.2px) 0 0/22px 22px,
+    var(--paper);
+}
+img{display:block;max-width:100%;height:auto}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit}
+.i{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+:focus-visible{outline:2px solid var(--violet);outline-offset:3px;border-radius:8px}
+.wrap{width:min(1180px,100% - 48px);margin-inline:auto}
+section[id],div[id]{scroll-margin-top:96px}
+
+/* ---------- nav ---------- */
+.nav{position:fixed;inset:16px 0 auto;z-index:50;pointer-events:none}
+.nav-pill{
+  pointer-events:auto;width:min(1040px,100% - 32px);margin-inline:auto;height:56px;padding:0 8px 0 18px;
+  display:flex;align-items:center;justify-content:space-between;gap:16px;border-radius:999px;
+  background:rgba(248,249,242,.72);backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3);
+  border:1px solid rgba(17,17,19,.08);box-shadow:0 10px 30px -18px rgba(17,17,19,.35);
+}
+.logo{display:inline-flex;align-items:center;gap:10px;font-weight:600;font-size:18px;letter-spacing:-.02em}
+.logo-mark{width:30px;height:30px;border-radius:10px;background:var(--lime);color:#121408;display:grid;place-items:center;font-size:16px}
+.logo-mark .i{stroke-width:2.4}
+.nav-links{display:flex;gap:6px}
+.nav-links a{padding:8px 14px;border-radius:999px;font-size:14px;color:var(--mute);transition:color .18s,background-color .18s}
+.nav-links a:hover{color:var(--ink);background:rgba(17,17,19,.05)}
+.nav-cta{display:flex;gap:8px;align-items:center}
+
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 18px;border-radius:999px;
+  font-size:14px;font-weight:550;white-space:nowrap;cursor:pointer;border:1px solid transparent;
+  transition:transform .16s var(--ease),background-color .18s,border-color .18s,box-shadow .18s;
+}
+.btn:active{transform:scale(.97)}
+.btn-lime{background:var(--lime);color:#121408;box-shadow:0 10px 24px -12px rgba(127,161,14,.9)}
+.btn-lime:hover{background:#c6f23d}
+.btn-dark{background:var(--ink);color:#fff}
+.btn-dark:hover{background:#26262c}
+.btn-ghost{background:rgba(255,255,255,.55);border-color:var(--line);color:var(--ink)}
+.btn-ghost:hover{background:rgba(255,255,255,.9)}
+.btn-lg{height:54px;padding:0 28px;font-size:16px}
+.btn .i{font-size:17px}
+
+/* ---------- hero ---------- */
+.hero{position:relative;padding:150px 0 40px;text-align:center}
+.hero-inner{position:relative}
+h1{
+  font-weight:300;letter-spacing:-.045em;line-height:1;font-size:clamp(52px,10.4vw,132px);
+  text-wrap:balance;max-width:1000px;margin-inline:auto;
+}
+h1 .mark{background:linear-gradient(transparent 62%,var(--lime) 62% 92%,transparent 92%);padding:0 .06em}
+.lede{max-width:600px;margin:28px auto 0;font-size:clamp(16px,1.6vw,19px);color:var(--mute)}
+.cta-row{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:34px}
+.chips{display:flex;flex-wrap:wrap;gap:6px 22px;justify-content:center;margin-top:22px;font-size:12px;font-weight:650;letter-spacing:.14em;color:#6b6a1f;text-transform:uppercase}
+.chips span{display:inline-flex;align-items:center;gap:8px}
+.chips span::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--lime-deep)}
+
+/* sticky notes */
+.note{
+  position:absolute;width:176px;padding:20px 18px 18px;font-size:15px;line-height:1.35;font-weight:520;text-align:left;color:#1a1a1d;
+  box-shadow:0 16px 28px -14px rgba(17,17,19,.45),0 2px 4px rgba(17,17,19,.08);border-radius:3px 3px 3px 22px/3px 3px 3px 22px;
+}
+.note::before{content:"";position:absolute;top:-10px;left:50%;width:64px;height:20px;transform:translateX(-50%) rotate(-3deg);background:rgba(255,255,255,.55);box-shadow:0 1px 2px rgba(17,17,19,.1)}
+.note small{display:block;margin-top:6px;font-weight:450;font-size:13px;color:rgba(26,26,29,.7)}
+.note ul{list-style:none;padding:0;display:grid;gap:7px;font-weight:500}
+.note li{display:flex;align-items:center;gap:8px}
+.note li .i{font-size:14px;stroke-width:3}
+.n1{left:0;top:30px;background:var(--lime);transform:rotate(-6deg)}
+.n2{left:36px;top:330px;background:#fff;transform:rotate(4deg)}
+.n3{right:0;top:60px;background:var(--amber);transform:rotate(5deg)}
+.n4{right:30px;top:310px;background:var(--violet);transform:rotate(-4deg)}
+
+/* clothesline of real category names */
+.line{position:relative;width:min(900px,100%);height:150px;margin:44px auto 0}
+.line svg.rope{position:absolute;inset:0 0 auto;width:100%;height:60px;overflow:visible}
+.line .rope path{fill:none;stroke:rgba(17,17,19,.45);stroke-width:1.5}
+.tag{
+  position:absolute;top:var(--y);left:var(--x);width:92px;margin-left:-46px;height:84px;padding:20px 8px 8px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;
+  font-size:12px;font-weight:600;border-radius:10px;border:1px solid rgba(17,17,19,.07);
+  box-shadow:0 12px 20px -12px rgba(17,17,19,.45);transform-origin:50% 0;
+  animation:sway 7s ease-in-out infinite alternate;animation-delay:var(--d,0s);
+}
+.tag::before{content:"";position:absolute;top:-12px;left:50%;width:10px;height:26px;margin-left:-5px;border-radius:3px;background:#c9a56a;box-shadow:inset 0 0 0 1px rgba(17,17,19,.15)}
+.tag .i{font-size:22px}
+@keyframes sway{from{transform:rotate(-1.6deg)}to{transform:rotate(1.6deg)}}
+.t-lime{background:#d8f27a}.t-vio{background:#e3c7fb}.t-amb{background:#f9d49a}.t-rose{background:#f7b5ba}.t-white{background:#fff}.t-mint{background:#bfeadb}
+
+/* ---------- steps ---------- */
+.steps{padding:70px 0 20px}
+.step{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.55fr);align-items:center;gap:clamp(28px,5vw,72px);padding:clamp(48px,8vw,110px) 0}
+.step.flip .copy{order:2}
+.step.flip .shot{order:1}
+.step.flip{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr)}
+.copy{position:relative;padding-top:10px}
+.num{position:absolute;left:-8px;top:-104px;font-size:clamp(140px,17vw,230px);font-weight:200;line-height:1;letter-spacing:-.06em;color:rgba(17,17,19,.075);pointer-events:none;user-select:none}
+.copy h2{position:relative;font-size:clamp(32px,4vw,48px);font-weight:400;letter-spacing:-.035em;line-height:1.05}
+.copy p{position:relative;margin-top:16px;font-size:17px;color:var(--mute);max-width:42ch}
+.copy .pillrow{position:relative;display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.pill{display:inline-flex;align-items:center;height:26px;padding:0 11px;border-radius:999px;font-size:12px;font-weight:600;border:1px solid var(--line);background:rgba(255,255,255,.6)}
+.pill.good{background:rgba(184,232,48,.35);border-color:rgba(127,161,14,.4)}
+.pill.warn{background:rgba(244,176,75,.3);border-color:rgba(190,120,20,.35)}
+.pill.vio{background:rgba(198,140,248,.3);border-color:rgba(130,70,190,.3)}
+
+figure.shot{position:relative;min-width:0}
+figure.shot::before{content:"";position:absolute;inset:8% 6% -4%;border-radius:40px;background:var(--glow,var(--lime));opacity:.5;filter:blur(60px);z-index:0}
+.win{position:relative;z-index:1;border-radius:16px;overflow:hidden;background:var(--bg);border:1px solid rgba(255,255,255,.1);
+  box-shadow:0 0 0 1px rgba(17,17,19,.6),0 50px 90px -40px rgba(17,17,19,.65),0 18px 30px -18px rgba(17,17,19,.5)}
+.win img{width:100%;height:auto}
+figcaption{position:relative;z-index:1;margin-top:14px;font-size:12px;color:var(--mute);text-align:center;letter-spacing:.02em}
+
+/* desktop scene for the floating button */
+.desk{position:relative;aspect-ratio:16/10;border-radius:16px;overflow:hidden;
+  background:radial-gradient(70% 90% at 30% 20%,#2a2733,transparent 70%),radial-gradient(60% 70% at 85% 90%,#2b3412,transparent 70%),#131316;
+  box-shadow:0 0 0 1px rgba(17,17,19,.6),0 50px 90px -40px rgba(17,17,19,.65);border:1px solid rgba(255,255,255,.1);color:#d9d9df}
+.desk .task{position:absolute;inset:auto 0 0;height:9%;background:rgba(255,255,255,.06);border-top:1px solid rgba(255,255,255,.07);display:flex;align-items:center;justify-content:center;gap:2.4%}
+.desk .task i{width:3.2%;aspect-ratio:1;border-radius:22%;background:rgba(255,255,255,.14)}
+.desk .task i:nth-child(2){background:rgba(184,232,48,.55)}
+.sliver{position:absolute;right:0;top:20%;width:6px;height:64px;border-radius:4px 0 0 4px;background:rgba(184,232,48,.75)}
+.fab{position:absolute;right:0;top:56%;width:min(24%,120px)}
+.fab img{width:100%;height:auto}
+.dnote{position:absolute;font-size:clamp(10px,1.25vw,13px);line-height:1.3;color:#bdbdc7;max-width:26%;text-align:right}
+.dnote b{display:block;color:#fff;font-weight:600}
+.d1{right:calc(6px + 3%);top:calc(20% + 4px);transform:translateY(-4px)}
+.d2{right:calc(min(24%,120px) + 3%);top:60%}
+.menu-wrap{position:absolute;left:5%;top:9%;width:min(44%,230px)}
+.menu{padding:5px;border-radius:10px;background:#242429;border:1px solid rgba(255,255,255,.1);box-shadow:0 18px 40px -12px rgba(0,0,0,.7);font-size:clamp(10px,1.3vw,13px)}
+.menu div{padding:.55em .8em;border-radius:6px;display:flex;justify-content:space-between;gap:8px}
+.menu div.on{background:rgba(255,255,255,.08)}
+.menu hr{border:0;border-top:1px solid rgba(255,255,255,.1);margin:4px 2px}
+.menu-cap{margin-top:10px;font-size:clamp(10px,1.25vw,13px);line-height:1.35;color:#bdbdc7}
+.menu-cap b{display:block;color:#fff;font-weight:600}
+
+/* ---------- cards: what it cleans, faq ---------- */
+.card{background:var(--card);border:1px solid rgba(17,17,19,.07);border-radius:32px;padding:clamp(24px,4vw,52px);
+  box-shadow:0 40px 80px -50px rgba(17,17,19,.4),inset 0 1px 0 #fff}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:clamp(28px,5vw,64px)}
+.card h2{font-size:clamp(34px,4vw,48px);font-weight:400;letter-spacing:-.035em;line-height:1.05}
+.card .sub{margin-top:14px;color:var(--mute);max-width:34ch}
+.legend{display:flex;gap:8px;margin-top:22px;flex-wrap:wrap}
+.guides{display:flex;flex-direction:column}
+.g{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:16px;align-items:start;padding:18px 8px;border-top:1px solid var(--line);border-radius:14px;transition:background-color .18s}
+.g:first-child{border-top:0}
+.g:hover{background:rgba(17,17,19,.03)}
+.g .ic{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;font-size:20px;background:#fff;border:1px solid var(--line)}
+.g h3{font-size:16px;font-weight:600;letter-spacing:-.01em}
+.g p{margin-top:3px;font-size:14px;color:var(--mute)}
+.g code{display:inline-block;margin-top:6px;font:500 12px/1.4 ui-monospace,"Cascadia Mono",Consolas,monospace;color:#4a4b53;background:rgba(17,17,19,.05);padding:2px 7px;border-radius:6px;overflow-wrap:anywhere}
+.g .pill{margin-top:2px}
+
+.faq{display:flex;flex-direction:column}
+.faq details{border-top:1px solid var(--line)}
+.faq details:first-child{border-top:0}
+.faq summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:20px;padding:20px 4px;font-size:16px;font-weight:550;letter-spacing:-.01em}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary .i{font-size:20px;color:var(--mute);transition:transform .25s var(--ease)}
+.faq details[open] summary .i{transform:rotate(45deg)}
+.faq .a{padding:0 40px 22px 4px;color:var(--mute);font-size:15px;max-width:62ch}
+.faq .a code,.faq .a kbd{font:500 12.5px ui-monospace,"Cascadia Mono",Consolas,monospace;background:rgba(17,17,19,.06);padding:1px 6px;border-radius:5px;color:var(--ink-2)}
+.faq .a a{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+
+.section{padding:clamp(40px,6vw,80px) 0}
+
+/* ---------- cta band ---------- */
+.band{position:relative;overflow:hidden;border-radius:36px;background:var(--bg);color:#f3f3f5;padding:clamp(36px,6vw,72px);text-align:center;
+  box-shadow:0 50px 90px -50px rgba(17,17,19,.7)}
+.band::before{content:"";position:absolute;width:520px;height:520px;left:50%;top:-340px;margin-left:-260px;background:var(--lime);opacity:.22;filter:blur(90px)}
+.band h2{position:relative;font-size:clamp(34px,5vw,60px);font-weight:300;letter-spacing:-.04em;line-height:1.02}
+.band p{position:relative;margin:16px auto 0;max-width:46ch;color:#a9a9b4}
+.band .cta-row{position:relative}
+.band .fine{position:relative;margin-top:18px;font-size:13px;color:#8a8a95}
+
+/* ---------- footer ---------- */
+footer{position:relative;margin-top:clamp(60px,8vw,110px);background:var(--bg);color:#d9d9df;overflow:hidden;border-radius:44px 44px 0 0}
+.foot{display:grid;grid-template-columns:minmax(0,1.6fr) repeat(3,minmax(0,1fr));gap:36px;padding:64px 0 24px}
+.foot p{margin-top:14px;font-size:14px;color:#8a8a95;max-width:34ch}
+.foot h4{font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#8a8a95;margin-bottom:14px}
+.foot ul{list-style:none;padding:0;display:grid;gap:10px;font-size:14px}
+.foot ul a{color:#d9d9df;transition:color .16s}
+.foot ul a:hover{color:var(--lime)}
+.foot .logo{color:#fff}
+.foot .btn{margin-top:20px}
+.fine-print{padding:10px 0 0;font-size:12px;color:#6e6e79}
+.wordmark{display:block;text-align:center;font-weight:300;font-size:30.5vw;line-height:1.02;letter-spacing:-.07em;margin:0 0 -2vw;
+  background:linear-gradient(180deg,#3f3f49 0%,#202026 78%);-webkit-background-clip:text;background-clip:text;color:transparent;user-select:none}
+
+/* ---------- reveal ---------- */
+.js .reveal{opacity:0;transform:translateY(20px);transition:opacity .8s var(--ease),transform .8s var(--ease)}
+.js .reveal.in{opacity:1;transform:none}
+
+/* ---------- responsive ---------- */
+@media (max-width:1180px){.note{display:none}}
+@media (max-width:900px){
+  .nav-links{display:none}
+  .hero{padding-top:120px}
+  .step,.step.flip{grid-template-columns:minmax(0,1fr)}
+  .step.flip .copy,.step.flip .shot{order:0}
+  .num{top:-70px}
+  .split{grid-template-columns:minmax(0,1fr)}
+  .foot{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .foot>div:first-child{grid-column:1/-1}
+}
+@media (max-width:640px){
+  .wrap{width:calc(100% - 32px)}
+  .line{display:none}
+  .nav-pill{padding-left:14px}
+  .nav-cta .btn-ghost{display:none}
+  .g{grid-template-columns:40px minmax(0,1fr)}
+  .g .pill{grid-column:2;justify-self:start;margin-top:0}
+  .g .ic{width:40px;height:40px}
+  .card{border-radius:26px}
+  .band{border-radius:28px}
+  footer{border-radius:30px 30px 0 0}
+  .faq .a{padding-right:4px}
+  .btn-lg{height:50px;padding:0 22px;font-size:15px}
+  .cta-row .btn{flex:1 1 auto}
+  .menu-wrap{width:52%}
+  .d1,.d2{max-width:34%}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  .js .reveal{opacity:1;transform:none}
+}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-zap" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></symbol>
+    <symbol id="i-drive" viewBox="0 0 24 24"><line x1="22" x2="2" y1="12" y2="12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><line x1="6" x2="6.01" y1="16" y2="16"/><line x1="10" x2="10.01" y1="16" y2="16"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol>
+    <symbol id="i-package" viewBox="0 0 24 24"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></symbol>
+    <symbol id="i-archive" viewBox="0 0 24 24"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-github" viewBox="0 0 24 24"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></symbol>
+  </defs>
+</svg>
+
+<header class="nav">
+  <nav class="nav-pill" aria-label="Main">
+    <a class="logo" href="#top" aria-label="Tidy home"><span class="logo-mark"><svg class="i"><use href="#i-zap"/></svg></span>Tidy</a>
+    <div class="nav-links">
+      <a href="#how">How it works</a>
+      <a href="#cleans">What it cleans</a>
+      <a href="#faq">FAQ</a>
+    </div>
+    <div class="nav-cta">
+      <a class="btn btn-ghost" href="https://github.com/Vanflame/disk-cleaner"><svg class="i"><use href="#i-github"/></svg>GitHub</a>
+      <a class="btn btn-lime" href="https://github.com/Vanflame/disk-cleaner/releases/latest"><svg class="i"><use href="#i-download"/></svg>Download</a>
+    </div>
+  </nav>
+</header>
+
+<main id="top">
+  <!-- ================= HERO ================= -->
+  <section class="hero">
+    <div class="wrap hero-inner">
+      <div class="note n1"><b>Scan first.</b><small>The scan only lists files. Nothing is deleted.</small></div>
+      <div class="note n2"><ul>
+        <li><svg class="i"><use href="#i-check"/></svg>Caches</li>
+        <li><svg class="i"><use href="#i-check"/></svg>Temp files</li>
+        <li><svg class="i"><use href="#i-check"/></svg>Crash dumps</li>
+      </ul></div>
+      <div class="note n3"><b>Review before delete.</b><small>Large downloads and emulators wait for your say.</small></div>
+      <div class="note n4"><b>One tap.</b><small>Floating button, tray menu or a daily schedule.</small></div>
+
+      <h1>Scan. Clean. <span class="mark">Reclaim.</span></h1>
+      <p class="lede">Tidy finds the usual junk on your C: drive, like caches, temp files and crash dumps, and clears it in a couple of clicks. Anything that might be yours waits for your review.</p>
+      <div class="cta-row">
+        <a class="btn btn-lime btn-lg" href="https://github.com/Vanflame/disk-cleaner/releases/latest"><svg class="i"><use href="#i-download"/></svg>Download for Windows</a>
+        <a class="btn btn-ghost btn-lg" href="https://github.com/Vanflame/disk-cleaner"><svg class="i"><use href="#i-github"/></svg>View on GitHub</a>
+      </div>
+      <div class="chips"><span>Windows</span><span>Read-only scan</span><span>No network calls</span></div>
+    </div>
+
+    <div class="line" aria-hidden="true">
+      <svg class="rope" viewBox="0 0 900 60" preserveAspectRatio="none"><path d="M0 10 Q450 70 900 10"/></svg>
+      <div class="tag t-lime"  style="--x:7%;--y:14px;--d:-1s"><svg class="i"><use href="#i-trash"/></svg>Temp files</div>
+      <div class="tag t-vio"   style="--x:19%;--y:19px;--d:-3s"><svg class="i"><use href="#i-drive"/></svg>Update cache</div>
+      <div class="tag t-amb"   style="--x:31%;--y:23px;--d:-5s"><svg class="i"><use href="#i-trash"/></svg>Recycle Bin</div>
+      <div class="tag t-white" style="--x:43%;--y:25px;--d:-2s"><svg class="i"><use href="#i-globe"/></svg>Crash dumps</div>
+      <div class="tag t-rose"  style="--x:57%;--y:25px;--d:-4s"><svg class="i"><use href="#i-package"/></svg>npm cache</div>
+      <div class="tag t-mint"  style="--x:69%;--y:23px;--d:-6s"><svg class="i"><use href="#i-package"/></svg>pnpm store</div>
+      <div class="tag t-lime"  style="--x:81%;--y:19px;--d:-1.5s"><svg class="i"><use href="#i-archive"/></svg>.cache</div>
+      <div class="tag t-vio"   style="--x:93%;--y:14px;--d:-3.5s"><svg class="i"><use href="#i-package"/></svg>Gradle</div>
+    </div>
+  </section>
+
+  <!-- ================= STEPS ================= -->
+  <div class="wrap steps" id="how">
+
+    <article class="step">
+      <div class="copy reveal">
+        <span class="num" aria-hidden="true">1</span>
+        <h2>Scan, change nothing</h2>
+        <p>One click walks the known junk locations on your C: drive and sizes each one while you watch. A scan only lists files, so nothing is deleted or modified, and every row fills in the moment its own result arrives.</p>
+        <div class="pillrow"><span class="pill good">Read-only</span><span class="pill">Live progress</span></div>
+      </div>
+      <figure class="shot reveal">
+        <div class="win"><img src="assets/scan.webp" width="2560" height="1600" alt="Tidy mid-scan on the Safe cleanup page: a progress bar at 7 of 16, finished rows with sizes and the rest shimmering as Scanning." fetchpriority="low"></div>
+        <figcaption>Real Tidy interface · sample data</figcaption>
+      </figure>
+    </article>
+
+    <article class="step flip">
+      <div class="copy reveal">
+        <span class="num" aria-hidden="true">2</span>
+        <h2>See where the space went</h2>
+        <p>Free, used and reclaimable space at a glance, a bar chart of the biggest locations and a donut for the whole drive. Sizes use the same binary GB and MB that Windows Explorer shows.</p>
+        <div class="pillrow"><span class="pill vio">Overview</span><span class="pill">Drive C:</span></div>
+      </div>
+      <figure class="shot reveal" style="--glow:var(--violet)">
+        <div class="win"><img src="assets/overview.webp" width="2560" height="1600" alt="Tidy's Overview page: four stat tiles for free, used and reclaimable space, a bar chart of the largest locations and a donut chart of the drive." loading="lazy"></div>
+        <figcaption>Real Tidy interface · sample data</figcaption>
+      </figure>
+    </article>
+
+    <article class="step">
+      <div class="copy reveal">
+        <span class="num" aria-hidden="true">3</span>
+        <h2>Clean what's safe</h2>
+        <p>Safe categories are caches, temp files, crash dumps and upgrade leftovers. Clean a single row, or hit <b>Clean all safe</b> for the lot. A toast tells you how much was freed.</p>
+        <div class="pillrow"><span class="pill good">Safe</span><span class="pill">Per row or all at once</span></div>
+      </div>
+      <figure class="shot reveal">
+        <div class="win"><img src="assets/clean.webp" width="2560" height="1600" alt="Tidy's Safe cleanup list sorted by size, with a toast reading Windows Update cache: freed 9.3 GB." loading="lazy"></div>
+        <figcaption>Real Tidy interface · sample data</figcaption>
+      </figure>
+    </article>
+
+    <article class="step flip">
+      <div class="copy reveal">
+        <span class="num" aria-hidden="true">4</span>
+        <h2>Review the personal stuff</h2>
+        <p>Large Downloads over 300 MB and Android emulator devices are held back. They open as a list with nothing selected: tick what should go, watch the running total, then delete. Reveal in Explorer shows exactly where each item lives.</p>
+        <div class="pillrow"><span class="pill warn">Review</span><span class="pill">Nothing preselected</span></div>
+      </div>
+      <figure class="shot reveal" style="--glow:var(--amber)">
+        <div class="win"><img src="assets/review.webp" width="2560" height="1280" alt="Tidy's review dialog listing three large downloads with two ticked, a running total of 11.4 GB and a Delete selected button." loading="lazy"></div>
+        <figcaption>Real Tidy interface · sample data</figcaption>
+      </figure>
+    </article>
+
+    <article class="step">
+      <div class="copy reveal">
+        <span class="num" aria-hidden="true">5</span>
+        <h2>Automate the routine</h2>
+        <p>Schedule a safe cleanup once a day at a time you pick, with an optional Windows notification when it finishes. Only safe categories run automatically. Review items are never touched without you.</p>
+        <div class="pillrow"><span class="pill vio">Daily schedule</span><span class="pill">Notifications</span></div>
+      </div>
+      <figure class="shot reveal">
+        <div class="win"><img src="assets/automation.webp" width="2560" height="1280" alt="Tidy's Automation page with toggles for daily cleanup at 09:00, notifications and the floating clean button, plus a Clean now button." loading="lazy"></div>
+        <figcaption>Real Tidy interface · sample data</figcaption>
+      </figure>
+    </article>
+
+    <article class="step flip">
+      <div class="copy reveal">
+        <span class="num" aria-hidden="true">6</span>
+        <h2>One tap from the edge</h2>
+        <p>A small always-on-top button runs the same safe cleanup in one click. Dock it to any screen edge and it shrinks to a thin sliver that slides out when your cursor nears it. Right-click it to hide or quit, or use the tray icon's menu.</p>
+        <div class="pillrow"><span class="pill good">Quick clean</span><span class="pill">Tray icon</span></div>
+      </div>
+      <figure class="shot reveal" style="--glow:var(--lime)">
+        <div class="desk" role="img" aria-label="A desktop with the Tidy floating button: a thin lime sliver docked on the right edge, the expanded round button showing plus 2.2 GB, and the tray menu listing Open Tidy, Quick clean, Floating button and Exit.">
+          <div class="menu-wrap" aria-hidden="true"><div class="menu">
+            <div>Open Tidy</div><div class="on">Quick clean</div><hr>
+            <div>Floating button <span>✓</span></div><hr><div>Exit</div>
+          </div><p class="menu-cap"><b>Tray menu</b>Open, quick clean, toggle the button, exit.</p></div>
+          <div class="sliver"></div>
+          <div class="dnote d1" aria-hidden="true"><b>Docked</b>a thin sliver</div>
+          <div class="fab"><img src="assets/float.png" width="368" height="416" alt="" loading="lazy"></div>
+          <div class="dnote d2" aria-hidden="true"><b>Cursor nearby</b>it slides out</div>
+          <div class="task" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
+        <figcaption>Button rendered from the app's own float window · desktop around it is illustrative</figcaption>
+      </figure>
+    </article>
+  </div>
+
+  <!-- ================= WHAT IT CLEANS ================= -->
+  <section class="section" id="cleans">
+    <div class="wrap">
+      <div class="card split reveal">
+        <div>
+          <h2>What it cleans</h2>
+          <p class="sub">Every location is listed in the app, and Reveal in Explorer opens it so you can look before you clean.</p>
+          <div class="legend"><span class="pill good">Safe</span><span class="pill warn">Review</span><span class="pill">Manual</span></div>
+        </div>
+        <div class="guides">
+          <div class="g"><span class="ic"><svg class="i"><use href="#i-trash"/></svg></span>
+            <div><h3>Temp files</h3><p>The user Temp folder and the Windows Temp folder.</p><code>%LOCALAPPDATA%\Temp</code> <code>C:\Windows\Temp</code></div><span class="pill good">Safe</span></div>
+          <div class="g"><span class="ic"><svg class="i"><use href="#i-drive"/></svg></span>
+            <div><h3>Windows Update and upgrade leftovers</h3><p>Downloaded update files, plus the folders an upgrade leaves behind.</p><code>C:\Windows\SoftwareDistribution\Download</code> <code>C:\$WINDOWS.~BT</code></div><span class="pill good">Safe</span></div>
+          <div class="g"><span class="ic"><svg class="i"><use href="#i-trash"/></svg></span>
+            <div><h3>Recycle Bin</h3><p>Emptied permanently along with the other safe items, so look first if you are unsure.</p></div><span class="pill good">Safe</span></div>
+          <div class="g"><span class="ic"><svg class="i"><use href="#i-globe"/></svg></span>
+            <div><h3>Browser crash dumps and Edge activity databases</h3><p>Edge and Chrome crash reports, and Edge's bloated ExtensionActivityEdge files.</p></div><span class="pill good">Safe</span></div>
+          <div class="g"><span class="ic"><svg class="i"><use href="#i-package"/></svg></span>
+            <div><h3>Developer caches</h3><p>npm cache, pnpm store, uv cache, Gradle caches and the generic .cache folder.</p></div><span class="pill good">Safe</span></div>
+          <div class="g"><span class="ic"><svg class="i"><use href="#i-download"/></svg></span>
+            <div><h3>Large Downloads</h3><p>Files over 300 MB in your Downloads folder, listed one by one with nothing preselected.</p></div><span class="pill warn">Review</span></div>
+          <div class="g"><span class="ic"><svg class="i"><use href="#i-phone"/></svg></span>
+            <div><h3>Android emulator devices</h3><p>Each virtual device is its own item, so you can drop the ones you no longer use.</p></div><span class="pill warn">Review</span></div>
+          <div class="g"><span class="ic"><svg class="i"><use href="#i-moon"/></svg></span>
+            <div><h3>Hibernation file</h3><p>Turns hibernation off with <code>powercfg /h off</code>, which removes hiberfil.sys. It changes a system setting, so quick clean and the daily schedule skip it.</p></div><span class="pill">Manual</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= FAQ ================= -->
+  <section class="section" id="faq" style="padding-top:0">
+    <div class="wrap">
+      <div class="card split reveal">
+        <div>
+          <h2>Questions, answered</h2>
+          <p class="sub">Something missing? The source is on <a href="https://github.com/Vanflame/disk-cleaner" style="text-decoration:underline;text-underline-offset:3px">GitHub</a>.</p>
+        </div>
+        <div class="faq">
+          <details open><summary>What is Tidy?<svg class="i"><use href="#i-plus"/></svg></summary>
+            <div class="a">A desktop disk cleaner for Windows, built with Electron, React and Vite. The installer is named Disk Cleaner. It scans well-known caches, temp folders and other junk on your C: drive, groups them into categories and lets you reclaim the space in a couple of clicks.</div></details>
+          <details><summary>Does scanning delete anything?<svg class="i"><use href="#i-plus"/></svg></summary>
+            <div class="a">No. A scan only lists files and adds up their sizes. Nothing changes until you press Clean, run Quick clean, or a scheduled cleanup fires.</div></details>
+          <details><summary>What is the difference between Safe and Review?<svg class="i"><use href="#i-plus"/></svg></summary>
+            <div class="a">Safe categories are caches, temp files, crash dumps and leftovers. They are what Clean all safe, Quick clean, the floating button and the daily schedule touch. Review categories, Large Downloads and Android emulator devices, might hold things that are yours, so they open as a list with nothing selected and only delete what you tick.</div></details>
+          <details><summary>Can I undo a cleanup?<svg class="i"><use href="#i-plus"/></svg></summary>
+            <div class="a">No. Files are removed directly rather than moved to the Recycle Bin, and the Recycle Bin is itself one of the safe categories. Use Reveal in Explorer to look first. Items that are in use or protected are left in place, and symbolic links and junctions are skipped.</div></details>
+          <details><summary>What do I need running for the daily cleanup?<svg class="i"><use href="#i-plus"/></svg></summary>
+            <div class="a">The schedule lives inside the app, which checks the clock every 30 seconds, so Tidy has to be running. Closing the window keeps it in the system tray. Exit from the tray menu, or Quit from the floating button's right-click menu, stops it. The app does not add itself to Windows startup, so open it again after a restart.</div></details>
+          <details><summary>Does it send any data anywhere?<svg class="i"><use href="#i-plus"/></svg></summary>
+            <div class="a">There are no network calls in the source. Scanning and cleaning run locally through Windows tools (<code>robocopy</code>, <code>rd</code>, <code>powercfg</code>), and your settings are kept in a small JSON file in the app's data folder.</div></details>
+          <details><summary>Windows warned me about the installer. Why?<svg class="i"><use href="#i-plus"/></svg></summary>
+            <div class="a">The installer is not code-signed, so SmartScreen may show an unknown publisher prompt. The source is on GitHub if you want to read it or build it yourself.</div></details>
+          <details><summary>Which Windows versions and drives are supported?<svg class="i"><use href="#i-plus"/></svg></summary>
+            <div class="a">Windows only. It is built on Electron 33, which supports Windows 10 and newer, and it scans the C: drive.</div></details>
+          <details><summary>How do I install or build it?<svg class="i"><use href="#i-plus"/></svg></summary>
+            <div class="a">Download the installer from the <a href="https://github.com/Vanflame/disk-cleaner/releases/latest">latest release</a> and run the guided wizard: you can pick the install folder, and it installs for the current user. To build from source, run <code>npm install</code> then <code>npm run build</code>; the installer lands in <code>release/</code>. <code>npm run dev</code> starts the development build.</div></details>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= CTA ================= -->
+  <section class="section" style="padding-top:0">
+    <div class="wrap">
+      <div class="band reveal">
+        <h2>Get your space back.</h2>
+        <p>A guided Windows installer of about 81 MB. Scan first, look at the list, then decide.</p>
+        <div class="cta-row">
+          <a class="btn btn-lime btn-lg" href="https://github.com/Vanflame/disk-cleaner/releases/latest"><svg class="i"><use href="#i-download"/></svg>Download for Windows</a>
+          <a class="btn btn-lg" style="background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.14);color:#fff" href="https://github.com/Vanflame/disk-cleaner"><svg class="i"><use href="#i-github"/></svg>View on GitHub</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot">
+      <div>
+        <a class="logo" href="#top"><span class="logo-mark"><svg class="i"><use href="#i-zap"/></svg></span>Tidy</a>
+        <p>A desktop disk cleaner for Windows. Scan, review, reclaim.</p>
+        <a class="btn btn-lime" href="https://github.com/Vanflame/disk-cleaner/releases/latest">Download for Windows</a>
+      </div>
+      <div><h4>Product</h4><ul>
+        <li><a href="#how">How it works</a></li><li><a href="#cleans">What it cleans</a></li><li><a href="#faq">FAQ</a></li></ul></div>
+      <div><h4>Project</h4><ul>
+        <li><a href="https://github.com/Vanflame/disk-cleaner">GitHub repository</a></li>
+        <li><a href="https://github.com/Vanflame/disk-cleaner/releases">Releases</a></li>
+        <li><a href="https://github.com/Vanflame/disk-cleaner#readme">README</a></li></ul></div>
+      <div><h4>Built with</h4><ul>
+        <li>Electron</li><li>React and Vite</li><li>Tailwind CSS</li><li>Inter, Lucide icons</li></ul></div>
+    </div>
+    <p class="fine-print">Screenshots show the real Tidy interface with sample data.</p>
+  </div>
+  <span class="wordmark" aria-hidden="true">tidy</span>
+</footer>
+
+<script>
+(function(){
+  document.documentElement.classList.add('js');
+  var els=[].slice.call(document.querySelectorAll('.reveal'));
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(reduce||!('IntersectionObserver' in window)){els.forEach(function(e){e.classList.add('in')});return;}
+  var io=new IntersectionObserver(function(entries){
+    entries.forEach(function(en){if(en.isIntersecting){en.target.classList.add('in');io.unobserve(en.target);}});
+  },{rootMargin:'0px 0px -8% 0px',threshold:.08});
+  els.forEach(function(e){io.observe(e)});
+  // Fallback: also reveal anything at or above the fold, so fast jumps and anchor links never leave a block hidden.
+  function sweep(){els.forEach(function(e){if(!e.classList.contains('in')&&e.getBoundingClientRect().top<innerHeight*.92){e.classList.add('in');io.unobserve(e);}});}
+  window.addEventListener('scroll',sweep,{passive:true});window.addEventListener('resize',sweep);sweep();
+})();
+</script>
+</body>
+</html>
