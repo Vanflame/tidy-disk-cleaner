@@ -28,15 +28,17 @@
     text-shadow: 0 1px 4px #000; font-variant-numeric: tabular-nums;
     height: 14px; line-height: 14px;
   }
-  /* Docked: the window shrinks to a slim tab parked on the screen edge. */
+  /* Docked: the window is a thin sliver parked on the screen edge. */
   body.docked { display: block; }
   body.docked #fab {
     width: 100%; height: 100%; border-radius: 0;
     border: none; box-shadow: none;
-    background: #b8e830;
+    background: rgba(184,232,48,.75);
   }
-  body.docked-right #fab { border-radius: 8px 0 0 8px; }
-  body.docked-left #fab { border-radius: 0 8px 8px 0; }
+  body.docked-right #fab { border-radius: 4px 0 0 4px; }
+  body.docked-left #fab { border-radius: 0 4px 4px 0; }
+  body.docked-top #fab { border-radius: 0 0 4px 4px; }
+  body.docked-bottom #fab { border-radius: 4px 4px 0 0; }
   body.docked #fab svg, body.docked #label { display: none; }
 </style>
 </head>
@@ -58,12 +60,16 @@
       label.textContent = '...';
       window.floatApi.clean();
     });
-    document.body.addEventListener('mouseenter', () => window.floatApi.hover(true));
-    document.body.addEventListener('mouseleave', () => window.floatApi.hover(false));
+    window.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      window.floatApi.menu();
+    });
     window.floatApi.onDock((dock) => {
       document.body.classList.toggle('docked', !!dock);
       document.body.classList.toggle('docked-right', dock === 'right');
       document.body.classList.toggle('docked-left', dock === 'left');
+      document.body.classList.toggle('docked-top', dock === 'top');
+      document.body.classList.toggle('docked-bottom', dock === 'bottom');
     });
     window.floatApi.onState((s) => {
       if (s === 'cleaning') return;

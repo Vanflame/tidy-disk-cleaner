@@ -26,6 +26,7 @@ export interface CleanerSettings {
   scheduleTime: string;
   notifications: boolean;
   floatingButton: boolean;
+  floatEdge: 'left' | 'right' | 'top' | 'bottom' | 'floating';
 }
 
 declare global {

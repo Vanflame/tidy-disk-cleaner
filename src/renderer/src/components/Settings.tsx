@@ -61,9 +61,25 @@ export default function Settings({ onToast }: { onToast: (t: string) => void }) 
       <Row icon={Bell} title="Notifications" desc="Windows toast when a scheduled or quick clean finishes.">
         <Toggle on={s.notifications} onChange={(v) => patch({ notifications: v })} />
       </Row>
-      <Row icon={Zap} title="Floating clean button" desc="A small always-on-top button you can park anywhere on screen. One click cleans all safe categories.">
+      <Row icon={Zap} title="Floating clean button" desc="A small always-on-top button. Docked to an edge it hides as a slim tab and slides out when your cursor nears it. Right-click it to hide or quit.">
         <Toggle on={s.floatingButton} onChange={(v) => patch({ floatingButton: v })} />
       </Row>
+      {s.floatingButton && (
+        <div className="flex items-center justify-end gap-3 border-b border-line py-3 last:border-0">
+          <span className="text-[12px] text-mute">Button position</span>
+          <select
+            value={s.floatEdge}
+            onChange={(e) => patch({ floatEdge: e.target.value as CleanerSettings['floatEdge'] })}
+            className="rounded-full border border-line bg-white/[0.04] px-3 py-1.5 text-[13px] text-ink outline-none"
+          >
+            <option value="right">Right edge</option>
+            <option value="left">Left edge</option>
+            <option value="top">Top edge</option>
+            <option value="bottom">Bottom edge</option>
+            <option value="floating">Float anywhere</option>
+          </select>
+        </div>
+      )}
 
       <div className="mt-5 flex items-center justify-between rounded-2xl border border-line bg-white/[0.025] p-4">
         <div>

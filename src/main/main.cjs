@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, Notification, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, Notification, screen, Menu, Tray, nativeImage } = require('electron');
 const { execFile } = require('child_process');
 const fs = require('fs');
 const fsp = require('fs/promises');
@@ -182,6 +182,7 @@ const DEFAULT_SETTINGS = {
   scheduleTime: '09:00',
   notifications: true,
   floatingButton: false,
+  floatEdge: 'right',
   floatPos: null,
   lastScheduledRun: null,
 };
@@ -228,67 +229,144 @@ setInterval(async () => {
 }, 30000);
 
 let floatWin;
-let floatDock = null; // 'left' | 'right' | null (free-floating)
-let floatHoverTimer = null;
+let tray = null;
+let floatDock = null;        // 'left' | 'right' | 'top' | 'bottom' | null (free-floating)
+let floatExpanded = false;
+let floatAdjusting = false;  // suppress 'moved' handling during programmatic bounds
+let floatCollapseAt = 0;
 
-// Expanded button is 92x104; docked it collapses to a slim edge tab that
-// expands on hover, like the Edge drop flyout.
+// Docked, the widget shrinks to a thin lime sliver on the chosen screen edge.
+// The main process watches the cursor and only slides the full button out
+// when the pointer comes near that spot, like an auto-hidden edge nudge.
 const FLOAT_W = 92, FLOAT_H = 104;
-const EDGE_W = 12, EDGE_H = 64;
-const DOCK_DIST = 40;
+const NUB = 6, TAB = 64;
+const EDGE_NEAR = 48;   // px from the edge that reveals the button
+const DOCK_DIST = 40;   // drag distance that snaps to an edge
+const COLLAPSE_MS = 450;
+
+const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+const verticalEdge = (e) => e === 'left' || e === 'right';
 
 function floatWorkArea() {
-  const [x, y] = floatWin.getPosition();
-  return screen.getDisplayNearestPoint({ x, y }).workArea;
+  const b = floatWin.getBounds();
+  return screen.getDisplayNearestPoint({ x: b.x + b.width / 2, y: b.y + b.height / 2 }).workArea;
 }
 
-function floatCollapse() {
-  if (!floatWin || !floatDock) return;
-  const wa = floatWorkArea();
-  const [, y] = floatWin.getPosition();
-  const cy = Math.min(Math.max(y, wa.y), wa.y + wa.height - EDGE_H);
-  floatWin.setBounds({
-    x: floatDock === 'right' ? wa.x + wa.width - EDGE_W : wa.x,
-    y: cy, width: EDGE_W, height: EDGE_H,
-  });
+function dockBounds(edge, wa, c) {
+  const off = clamp(c - TAB / 2, verticalEdge(edge) ? wa.y : wa.x,
+    (verticalEdge(edge) ? wa.y + wa.height : wa.x + wa.width) - TAB);
+  if (edge === 'right') return { x: wa.x + wa.width - NUB, y: off, width: NUB, height: TAB };
+  if (edge === 'left') return { x: wa.x, y: off, width: NUB, height: TAB };
+  if (edge === 'top') return { x: off, y: wa.y, width: TAB, height: NUB };
+  return { x: off, y: wa.y + wa.height - NUB, width: TAB, height: NUB };
 }
 
-function floatExpand() {
-  if (!floatWin || !floatDock) return;
-  const wa = floatWorkArea();
-  const [, y] = floatWin.getPosition();
-  const cy = Math.min(Math.max(y + EDGE_H / 2 - FLOAT_H / 2, wa.y), wa.y + wa.height - FLOAT_H);
-  floatWin.setBounds({
-    x: floatDock === 'right' ? wa.x + wa.width - FLOAT_W : wa.x,
-    y: cy, width: FLOAT_W, height: FLOAT_H,
-  });
+function expandBounds(edge, wa, c) {
+  const len = verticalEdge(edge) ? FLOAT_H : FLOAT_W;
+  const lo = verticalEdge(edge) ? wa.y : wa.x;
+  const hi = lo + (verticalEdge(edge) ? wa.height : wa.width) - len;
+  const off = clamp(c - len / 2, lo, hi);
+  if (edge === 'right') return { x: wa.x + wa.width - FLOAT_W, y: off, width: FLOAT_W, height: FLOAT_H };
+  if (edge === 'left') return { x: wa.x, y: off, width: FLOAT_W, height: FLOAT_H };
+  if (edge === 'top') return { x: off, y: wa.y, width: FLOAT_W, height: FLOAT_H };
+  return { x: off, y: wa.y + wa.height - FLOAT_H, width: FLOAT_W, height: FLOAT_H };
+}
+
+function floatSetBounds(b) {
+  floatAdjusting = true;
+  floatWin.setBounds(b);
+  setTimeout(() => { floatAdjusting = false; }, 300);
 }
 
 function floatSendDock() {
   floatWin?.webContents.send('float-dock', floatDock);
 }
 
-// Snap to the nearest horizontal edge when dragged close to it, else float free.
+// Cursor watcher: reveal the button only when the pointer nears the sliver,
+// tuck it back shortly after the pointer leaves the expanded window.
+setInterval(() => {
+  if (!floatWin || !floatDock || floatAdjusting || !app.isReady()) return;
+  const b = floatWin.getBounds();
+  const wa = screen.getDisplayNearestPoint({ x: b.x + b.width / 2, y: b.y + b.height / 2 }).workArea;
+  const p = screen.getCursorScreenPoint();
+  const vert = verticalEdge(floatDock);
+  if (!floatExpanded) {
+    const near = floatDock === 'right' ? wa.x + wa.width - p.x
+      : floatDock === 'left' ? p.x - wa.x
+      : floatDock === 'top' ? p.y - wa.y
+      : wa.y + wa.height - p.y;
+    const c = vert ? b.y + b.height / 2 : b.x + b.width / 2;
+    const along = vert ? p.y : p.x;
+    if (near >= -4 && near <= EDGE_NEAR && Math.abs(along - c) <= TAB) {
+      floatExpanded = true;
+      floatCollapseAt = 0;
+      floatSetBounds(expandBounds(floatDock, wa, c));
+    }
+  } else {
+    const inside = p.x >= b.x - 10 && p.x <= b.x + b.width + 10 && p.y >= b.y - 10 && p.y <= b.y + b.height + 10;
+    if (inside) floatCollapseAt = 0;
+    else if (!floatCollapseAt) floatCollapseAt = Date.now() + COLLAPSE_MS;
+    else if (Date.now() >= floatCollapseAt) {
+      floatCollapseAt = 0;
+      floatExpanded = false;
+      const c = vert ? b.y + b.height / 2 : b.x + b.width / 2;
+      floatSetBounds(dockBounds(floatDock, wa, c));
+    }
+  }
+}, 150);
+
+// Drag near any screen edge to dock there; drag away to float free.
 function floatEvaluateDock() {
-  if (!floatWin) return;
+  if (!floatWin || floatAdjusting) return;
   const wa = floatWorkArea();
   const [x, y] = floatWin.getPosition();
-  const [w] = floatWin.getSize();
-  const dLeft = x - wa.x;
-  const dRight = wa.x + wa.width - (x + w);
-  if (Math.min(dLeft, dRight) <= DOCK_DIST) {
-    floatDock = dLeft <= dRight ? 'left' : 'right';
-    floatCollapse();
+  const [w, h] = floatWin.getSize();
+  const d = {
+    left: x - wa.x, right: wa.x + wa.width - (x + w),
+    top: y - wa.y, bottom: wa.y + wa.height - (y + h),
+  };
+  const edge = Object.keys(d).reduce((a, b) => (d[a] <= d[b] ? a : b));
+  const c = verticalEdge(edge) ? y + h / 2 : x + w / 2;
+  if (d[edge] <= DOCK_DIST) {
+    floatDock = edge;
+    floatExpanded = false;
+    floatSetBounds(dockBounds(edge, wa, c));
   } else {
     floatDock = null;
+    floatExpanded = false;
   }
   floatSendDock();
-  settings.floatPos = { x, y, dock: floatDock };
+  settings.floatEdge = floatDock ?? 'floating';
+  settings.floatPos = { x, y, dock: floatDock, c };
+  saveSettings();
+}
+
+// Explicit edge choice from the Automation settings page.
+function applyFloatEdge(edge) {
+  settings.floatEdge = edge;
+  if (!floatWin) { saveSettings(); return; }
+  if (edge === 'floating') {
+    floatDock = null;
+    floatExpanded = false;
+    floatSetBounds({ ...floatWin.getBounds(), width: FLOAT_W, height: FLOAT_H });
+    settings.floatPos = { ...floatWin.getBounds(), dock: null };
+  } else {
+    const wa = floatWorkArea();
+    const b = floatWin.getBounds();
+    const c = verticalEdge(edge) ? b.y + b.height / 2 : b.x + b.width / 2;
+    floatDock = edge;
+    floatExpanded = false;
+    floatSetBounds(dockBounds(edge, wa, c));
+    settings.floatPos = { x: b.x, y: b.y, dock: edge, c };
+  }
+  floatSendDock();
   saveSettings();
 }
 
 function createFloat() {
-  floatDock = settings.floatPos?.dock ?? null;
+  const saved = settings.floatPos;
+  floatDock = saved?.dock ?? null;
+  floatExpanded = false;
   floatWin = new BrowserWindow({
     width: FLOAT_W,
     height: FLOAT_H,
@@ -304,20 +382,21 @@ function createFloat() {
       nodeIntegration: false,
     },
   });
-  if (settings.floatPos) {
-    floatWin.setPosition(settings.floatPos.x, settings.floatPos.y);
+  if (saved && floatDock) {
+    const wa = screen.getDisplayNearestPoint({ x: saved.x, y: saved.y }).workArea;
+    floatSetBounds(dockBounds(floatDock, wa, saved.c ?? wa.y + wa.height / 2));
+  } else if (saved) {
+    floatWin.setPosition(saved.x, saved.y);
   } else {
-    // Default: docked to the right edge of the primary display, vertically centered.
+    const edge = settings.floatEdge && settings.floatEdge !== 'floating' ? settings.floatEdge : 'right';
     const wa = screen.getPrimaryDisplay().workArea;
-    floatDock = 'right';
-    floatWin.setPosition(wa.x + wa.width - EDGE_W, wa.y + Math.round(wa.height / 2 - EDGE_H / 2));
+    floatDock = edge;
+    const c = verticalEdge(edge) ? wa.y + wa.height / 2 : wa.x + wa.width / 2;
+    floatSetBounds(dockBounds(edge, wa, c));
   }
   floatWin.setAlwaysOnTop(true, 'screen-saver');
   floatWin.loadFile(path.join(__dirname, 'float.html'));
-  floatWin.webContents.on('did-finish-load', () => {
-    if (floatDock) floatCollapse();
-    floatSendDock();
-  });
+  floatWin.webContents.on('did-finish-load', floatSendDock);
   floatWin.on('moved', floatEvaluateDock);
   floatWin.on('closed', () => { floatWin = null; floatDock = null; });
 }
@@ -327,6 +406,61 @@ function setFloating(on) {
   saveSettings();
   if (on && !floatWin) createFloat();
   if (!on && floatWin) floatWin.close();
+}
+
+// Tray icon: a lime dot drawn as raw BGRA pixels so no asset file is needed.
+function trayIcon() {
+  const S = 16;
+  const buf = Buffer.alloc(S * S * 4);
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      const dx = x - 7.5, dy = y - 7.5;
+      const inside = dx * dx + dy * dy <= 49;
+      const i = (y * S + x) * 4;
+      buf[i] = inside ? 0x30 : 0;      // B
+      buf[i + 1] = inside ? 0xe8 : 0;  // G
+      buf[i + 2] = inside ? 0xb8 : 0;  // R  (#b8e830)
+      buf[i + 3] = inside ? 255 : 0;   // A
+    }
+  }
+  return nativeImage.createFromBitmap(buf, { width: S, height: S });
+}
+
+function showMainWindow() {
+  if (!win) createWindow();
+  else { win.show(); win.focus(); }
+}
+
+function createTray() {
+  tray = new Tray(trayIcon());
+  tray.setToolTip('Tidy');
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: 'Open Tidy', click: showMainWindow },
+    {
+      label: 'Quick clean',
+      click: async () => {
+        const freed = await quickClean();
+        notify('Tidy: quick clean done', `Freed ${(freed / 1024 ** 3).toFixed(1)} GB of junk.`);
+      },
+    },
+    { type: 'separator' },
+    {
+      label: 'Floating button', type: 'checkbox', checked: settings.floatingButton,
+      click: (item) => setFloating(item.checked),
+    },
+    { type: 'separator' },
+    { label: 'Exit', click: () => app.quit() },
+  ]));
+  tray.on('double-click', showMainWindow);
+}
+
+function floatContextMenu() {
+  Menu.buildFromTemplate([
+    { label: 'Open Tidy', click: showMainWindow },
+    { label: 'Hide button', click: () => setFloating(false) },
+    { type: 'separator' },
+    { label: 'Quit Tidy', click: () => app.quit() },
+  ]).popup({ window: floatWin });
 }
 
 // ---------------------------------------------------------------------------
@@ -401,6 +535,8 @@ app.whenReady().then(() => {
     if ('scheduleTime' in patch && /^\d{2}:\d{2}$/.test(patch.scheduleTime)) settings.scheduleTime = patch.scheduleTime;
     if ('notifications' in patch) settings.notifications = !!patch.notifications;
     if ('floatingButton' in patch) setFloating(!!patch.floatingButton);
+    if ('floatEdge' in patch && ['left', 'right', 'top', 'bottom', 'floating'].includes(patch.floatEdge))
+      applyFloatEdge(patch.floatEdge);
     saveSettings();
     const { floatPos, lastScheduledRun, ...public_ } = settings;
     return public_;
@@ -410,13 +546,7 @@ app.whenReady().then(() => {
     win?.webContents.send('quick-clean-done', freed);
     return { freed };
   });
-  ipcMain.on('float-hover', (_e, on) => {
-    if (!floatWin || !floatDock) return;
-    clearTimeout(floatHoverTimer);
-    if (on) floatExpand();
-    // Small delay so the tab doesn't flicker when the pointer slips off briefly.
-    else floatHoverTimer = setTimeout(floatCollapse, 350);
-  });
+  ipcMain.on('float-menu', floatContextMenu);
   ipcMain.on('float-clean', async () => {
     floatWin?.webContents.send('float-state', 'cleaning');
     const freed = await quickClean();
@@ -426,6 +556,7 @@ app.whenReady().then(() => {
   });
 
   loadSettings();
+  createTray();
   createWindow();
   if (settings.floatingButton) createFloat();
   app.on('activate', () => {
@@ -433,6 +564,8 @@ app.whenReady().then(() => {
   });
 });
 
+// Keep running in the tray so the scheduler and floating button stay alive;
+// quit from the tray menu or the floating button's context menu.
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit();
+  if (process.platform !== 'darwin' && !tray) app.quit();
 });

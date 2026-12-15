@@ -2,7 +2,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('floatApi', {
   clean: () => ipcRenderer.send('float-clean'),
-  hover: (on) => ipcRenderer.send('float-hover', on),
+  menu: () => ipcRenderer.send('float-menu'),
   onState: (cb) => {
     const handler = (_e, data) => cb(data);
     ipcRenderer.on('float-state', handler);
