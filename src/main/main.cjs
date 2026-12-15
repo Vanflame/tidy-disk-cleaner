@@ -244,7 +244,7 @@ let floatDrag = null;        // {dx, dy} cursor grab offset while dragging
 // sidebar flyout. Undocked it stays a small round button.
 const FLOAT_W = 92, FLOAT_H = 104;   // free-floating button size
 const TAB = 64;                      // docked sliver length on the screen edge
-const PANEL_W = 304, PANEL_H = 560;  // expanded side panel (vertical edges)
+const PANEL_W = 304, PANEL_H = 470;  // expanded side panel (vertical edges)
 const PANEL_TW = 380, PANEL_TH = 176;// expanded panel on top/bottom edges
 const EDGE_NEAR = 48;   // px from the edge that reveals the panel
 const DOCK_DIST = 40;   // drag distance that snaps to an edge
