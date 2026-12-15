@@ -2,6 +2,7 @@
   "name": "disk-cleaner",
   "version": "1.6.1",
   "description": "Desktop disk cleaner",
+  "license": "MIT",
   "main": "src/main/main.cjs",
   "scripts": {
     "dev": "concurrently -k \"vite\" \"wait-on http://localhost:5173 && set ELECTRON_RUN_AS_NODE=&& electron .\"",
