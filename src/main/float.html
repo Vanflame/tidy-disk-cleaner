@@ -33,7 +33,7 @@
       top .36s cubic-bezier(.3,1.25,.45,1), right .36s cubic-bezier(.3,1.25,.45,1),
       bottom .36s cubic-bezier(.3,1.25,.45,1), left .36s cubic-bezier(.3,1.25,.45,1),
       width .36s cubic-bezier(.3,1.25,.45,1), height .36s cubic-bezier(.3,1.25,.45,1),
-      border-radius .36s ease, opacity .12s ease .22s;
+      border-radius .36s ease, background .3s ease .06s;
   }
   body.docked-right #sliver, body.docked-left #sliver { display: block; width: 6px; height: 64px; top: calc(50% - 32px); }
   body.docked-right #sliver { right: 0; border-radius: 4px 0 0 4px; }
@@ -41,25 +41,27 @@
   body.docked-top #sliver, body.docked-bottom #sliver { display: block; height: 6px; width: 64px; left: calc(50% - 32px); }
   body.docked-top #sliver { top: 0; border-radius: 0 0 4px 4px; }
   body.docked-bottom #sliver { bottom: 0; border-radius: 4px 4px 0 0; }
-  body.expanded #sliver { top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; opacity: 0; }
-  body.docked-right.expanded #sliver { border-radius: 16px 0 0 16px; }
-  body.docked-left.expanded #sliver { border-radius: 0 16px 16px 0; }
-  body.docked-top.expanded #sliver { border-radius: 0 0 16px 16px; }
-  body.docked-bottom.expanded #sliver { border-radius: 16px 16px 0 0; }
+  body.expanded #sliver {
+    background: #17171a;
+    box-shadow: 0 18px 48px rgba(0,0,0,.6), inset 0 0 0 1px rgba(255,255,255,.09);
+  }
+  body.docked-right.expanded #sliver { top: 0; right: 6px; bottom: 0; left: 0; width: auto; height: auto; border-radius: 22px; }
+  body.docked-left.expanded #sliver { top: 0; right: 0; bottom: 0; left: 6px; width: auto; height: auto; border-radius: 22px; }
+  body.docked-top.expanded #sliver { top: 0; right: 0; bottom: 6px; left: 0; width: auto; height: auto; border-radius: 22px; }
+  body.docked-bottom.expanded #sliver { top: 6px; right: 0; bottom: 0; left: 0; width: auto; height: auto; border-radius: 22px; }
 
-  /* ---- panel content: fades in over the morphing blob ---- */
+  /* ---- panel content: rounded ramp card, fades in over the morphing nub ---- */
   #panel {
-    display: flex; position: absolute; inset: 0; z-index: 3;
-    background: #17171a; border: 1px solid rgba(255,255,255,.09);
-    box-shadow: 0 18px 48px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.06);
+    display: flex; position: absolute; z-index: 3;
+    border-radius: 22px;
     padding: 18px; flex-direction: column; gap: 14px;
     color: #f3f3f5; visibility: hidden; opacity: 0;
     transition: opacity .18s ease-out .14s, visibility 0s .36s;
   }
-  body.docked-right #panel { border-radius: 16px 0 0 16px; border-right: none; }
-  body.docked-left #panel { border-radius: 0 16px 16px 0; border-left: none; }
-  body.docked-top #panel { border-radius: 0 0 16px 16px; border-top: none; flex-direction: row; align-items: center; }
-  body.docked-bottom #panel { border-radius: 16px 16px 0 0; border-bottom: none; flex-direction: row; align-items: center; }
+  body.docked-right #panel { top: 0; right: 6px; bottom: 0; left: 0; }
+  body.docked-left #panel { top: 0; right: 0; bottom: 0; left: 6px; }
+  body.docked-top #panel { top: 0; right: 0; bottom: 6px; left: 0; flex-direction: row; align-items: center; }
+  body.docked-bottom #panel { top: 6px; right: 0; bottom: 0; left: 0; flex-direction: row; align-items: center; }
   body.free #panel { display: none; }
   body.expanded #panel { visibility: visible; opacity: 1; transition: opacity .18s ease-out .12s; }
 
