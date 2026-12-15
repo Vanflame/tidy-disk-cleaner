@@ -1,0 +1,42 @@
+{
+  "name": "disk-cleaner",
+  "version": "1.0.0",
+  "description": "Desktop disk cleaner",
+  "main": "src/main/main.cjs",
+  "scripts": {
+    "dev": "concurrently -k \"vite\" \"wait-on http://localhost:5173 && set ELECTRON_RUN_AS_NODE=&& electron .\"",
+    "build": "vite build && electron-builder",
+    "pack": "vite build && electron-builder --dir"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.4",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.0",
+    "electron": "^33.2.0",
+    "electron-builder": "^24.13.3",
+    "tailwindcss": "^4.1.4",
+    "typescript": "~5.6.3",
+    "vite": "^5.4.11",
+    "wait-on": "^8.0.1"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "build": {
+    "appId": "com.diskcleaner.app",
+    "productName": "Disk Cleaner",
+    "files": [
+      "dist/renderer/**/*",
+      "src/main/**/*"
+    ],
+    "win": {
+      "target": "nsis"
+    },
+    "directories": {
+      "output": "release"
+    }
+  }
+}
