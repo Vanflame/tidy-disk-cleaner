@@ -28,7 +28,9 @@ export default function App() {
   const [view, setView] = useState<View>('overview');
   const [drive, setDrive] = useState<{ total: number; free: number } | null>(null);
   const [cats, setCats] = useState<CategoryMeta[]>([]);
-  const [scans, setScans] = useState<Record<string, ScanResult>>({});
+  const [scans, setScans] = useState<Record<string, ScanResult>>(() => {
+    try { return JSON.parse(localStorage.getItem('tidy:scans') ?? '{}'); } catch { return {}; }
+  });
   const [scanning, setScanning] = useState(false);
   const [cleaningId, setCleaningId] = useState<string | null>(null);
   const [bulk, setBulk] = useState(false);
@@ -42,9 +44,10 @@ export default function App() {
 
   const scanAll = useCallback(async () => {
     setScanning(true);
-    setScans({});
     try {
-      setScans(await window.cleaner.scanAll());
+      const fresh = await window.cleaner.scanAll();
+      setScans(fresh);
+      localStorage.setItem('tidy:scans', JSON.stringify(fresh));
     } finally {
       setScanning(false);
       refreshDrive();

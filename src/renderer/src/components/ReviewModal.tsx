@@ -23,8 +23,8 @@ export default function ReviewModal({ title, items, onClose, onClean, cleaning }
   const allOn = checked.size === items.length && items.length > 0;
 
   return (
-    <div className="fade fixed inset-0 z-50 grid place-items-center bg-black/60 p-8 backdrop-blur-[3px]" onClick={onClose}>
-      <div role="dialog" aria-label={title} className="panel pop flex max-h-full w-full max-w-[760px] flex-col p-6" onClick={(e) => e.stopPropagation()}>
+    <div className="fade fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-8 backdrop-blur-[3px]" onClick={onClose}>
+      <div role="dialog" aria-label={title} className="panel pop flex max-h-[calc(100vh-64px)] w-full max-w-[760px] flex-col p-6" onClick={(e) => e.stopPropagation()}>
         <div className="mb-4 flex items-start justify-between">
           <div>
             <h2 className="text-[22px] font-light tracking-tight">{title}</h2>

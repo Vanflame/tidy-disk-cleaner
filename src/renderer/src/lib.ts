@@ -3,10 +3,14 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
+const GB = 1024 ** 3;
+const MB = 1024 ** 2;
+
+// Binary units labelled GB/MB, matching what Windows Explorer shows.
 export function fmtParts(bytes: number): [string, string] {
-  if (bytes >= 1e9) return [(bytes / 1e9).toFixed(bytes >= 1e11 ? 0 : 1), 'GB'];
-  if (bytes >= 1e6) return [String(Math.round(bytes / 1e6)), 'MB'];
-  return [String(Math.round(bytes / 1e3)), 'KB'];
+  if (bytes >= GB) return [(bytes / GB).toFixed(bytes >= 100 * GB ? 0 : 1), 'GB'];
+  if (bytes >= MB) return [String(Math.round(bytes / MB)), 'MB'];
+  return [String(Math.round(bytes / 1024)), 'KB'];
 }
 
 export const fmt = (bytes: number) => fmtParts(bytes).join(' ');

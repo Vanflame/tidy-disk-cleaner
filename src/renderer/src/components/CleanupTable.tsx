@@ -96,7 +96,7 @@ export default function CleanupTable({ cats, scans, scanning, cleaningId, lock, 
                   Review{res ? ` (${res.items.length})` : ''}
                 </button>
               ) : (
-                <button className="btn btn-ghost btn-sm row-action w-[84px]" disabled={!res || res.bytes === 0 || busy || scanning} onClick={() => onClean(c)}>
+                <button className="btn btn-ghost btn-sm row-action w-[84px]" disabled={!res || res.bytes === 0 || cleaningId !== null} onClick={() => onClean(c)}>
                   {busy ? <Loader2 size={14} className="spin" /> : 'Clean'}
                 </button>
               )}

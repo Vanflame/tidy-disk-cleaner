@@ -8,14 +8,12 @@ const os = require('os');
 const HOME = os.homedir();
 const LOCALAPPDATA = process.env.LOCALAPPDATA || path.join(HOME, 'AppData', 'Local');
 
-const yieldLoop = () => new Promise((r) => setImmediate(r));
-
 // ---------------------------------------------------------------------------
 // Category registry
 // mode: 'folder'  -> wipe directory contents
-//       'pattern' -> delete matching files under paths
-//       'large'   -> delete files above minSize (review first)
-//       'stale'   -> delete items whose mtime is older than staleDays (review)
+//       'pattern' -> files matching `glob` anywhere under paths
+//       'large'   -> files of at least minSize anywhere under paths
+//       'items'   -> each top-level entry of paths is one reviewable item
 //       'action'  -> runs a command instead of deleting files
 // ---------------------------------------------------------------------------
 const CATEGORIES = [
@@ -23,7 +21,7 @@ const CATEGORIES = [
   { id: 'temp-win',     name: 'Windows Temp files',            paths: ['C:\\Windows\\Temp'],             mode: 'folder',  review: false },
   { id: 'winupdate',    name: 'Windows Update cache',          paths: ['C:\\Windows\\SoftwareDistribution\\Download'], mode: 'folder', review: false },
   { id: 'recycle',      name: 'Recycle Bin',                   paths: ['C:\\$Recycle.Bin'],              mode: 'folder',  review: false },
-  { id: 'edge-activity',name: 'Edge activity DBs (bloat fix)', paths: [path.join(LOCALAPPDATA, 'Microsoft', 'Edge', 'User Data')], mode: 'pattern', pattern: /^ExtensionActivityEdge/, review: false },
+  { id: 'edge-activity',name: 'Edge activity DBs (bloat fix)', paths: [path.join(LOCALAPPDATA, 'Microsoft', 'Edge', 'User Data')], mode: 'pattern', glob: 'ExtensionActivityEdge*', review: false },
   { id: 'edge-dumps',   name: 'Edge crash dumps',              paths: [path.join(LOCALAPPDATA, 'Microsoft', 'Edge', 'User Data', 'Crashpad', 'reports')], mode: 'folder', review: false },
   { id: 'chrome-dumps', name: 'Chrome crash dumps',            paths: [path.join(LOCALAPPDATA, 'Google', 'Chrome', 'User Data', 'Crashpad', 'reports')], mode: 'folder', review: false },
   { id: 'npm-cache',    name: 'npm cache',                     paths: [path.join(LOCALAPPDATA, 'npm-cache')], mode: 'folder', review: false },
@@ -33,77 +31,72 @@ const CATEGORIES = [
   { id: 'dot-cache',    name: 'Generic .cache folder',         paths: [path.join(HOME, '.cache')], mode: 'folder', review: false },
   { id: 'win-bt',       name: 'Windows upgrade leftovers',     paths: ['C:\\$WINDOWS.~BT', 'C:\\$WINDOWS.~WS'], mode: 'folder', review: false },
   { id: 'downloads',    name: 'Large Downloads (>300 MB)',     paths: [path.join(HOME, 'Downloads')], mode: 'large', minSize: 300 * 1024 * 1024, review: true },
-  { id: 'nst-profiles', name: 'NST agent stale profiles',      paths: [path.join(HOME, '.nst-agent', 'profiles')], mode: 'stale', staleDays: 90, review: true },
-  { id: 'android-avd',  name: 'Android emulator devices',      paths: [path.join(HOME, '.android', 'avd')], mode: 'stale', staleDays: 0, review: true },
-  { id: 'worktrees',    name: 'dialysis-worktrees',            paths: ['C:\\dialysis-worktrees'], mode: 'stale', staleDays: 0, review: true },
+  { id: 'nst-profiles', name: 'NST agent profiles',            paths: [path.join(HOME, '.nst-agent', 'profiles')], mode: 'items', review: true },
+  { id: 'android-avd',  name: 'Android emulator devices',      paths: [path.join(HOME, '.android', 'avd')], mode: 'items', review: true },
+  { id: 'worktrees',    name: 'dialysis-worktrees',            paths: ['C:\\dialysis-worktrees'], mode: 'items', review: true },
   { id: 'hibernate',    name: 'Hibernation file (hiberfil.sys)', mode: 'action', action: ['powercfg', ['/h', 'off']], estimatePath: 'C:\\hiberfil.sys', review: false },
 ];
 
 // ---------------------------------------------------------------------------
-// Async filesystem helpers — yield periodically so the window stays responsive
+// robocopy in list-only mode walks the tree natively and multithreaded: about
+// 25x faster than a per-file Node walk (622k files in ~2.5s) and it skips
+// junctions with /XJ. Exit codes 0-16 are all "normal", so errors are ignored.
 // ---------------------------------------------------------------------------
-async function walk(dir, visit, budget) {
-  const stack = [dir];
-  while (stack.length) {
-    const current = stack.pop();
-    let entries;
-    try {
-      entries = await fsp.readdir(current, { withFileTypes: true });
-    } catch {
-      continue;
-    }
-    const files = [];
-    for (const e of entries) {
-      if (e.isSymbolicLink()) continue; // never follow junctions/symlinks
-      const full = path.join(current, e.name);
-      if (e.isDirectory()) stack.push(full);
-      else if (e.isFile()) files.push(full);
-    }
-    for (let i = 0; i < files.length; i += 64) {
-      const stats = await Promise.all(
-        files.slice(i, i + 64).map((f) => fsp.lstat(f).then((st) => ({ f, st }), () => null))
-      );
-      for (const s of stats) {
-        if (s) await visit({ path: s.f, size: s.st.size, mtime: s.st.mtimeMs });
-      }
-      if (++budget.count % 8 === 0) await yieldLoop();
-    }
+const BASE = ['NUL', '/L', '/E', '/XJ', '/BYTES', '/R:0', '/W:0', '/MT:16'];
+
+function robocopy(dir, files, extra) {
+  return new Promise((resolve) => {
+    execFile('robocopy', [dir, ...BASE.slice(0, 1), ...files, ...BASE.slice(1), ...extra],
+      { maxBuffer: 512 * 1024 * 1024, windowsHide: true, encoding: 'utf8' },
+      (_err, stdout) => resolve(stdout || ''));
+  });
+}
+
+async function folderSize(dir) {
+  const out = await robocopy(dir, [], ['/NFL', '/NDL', '/NJH']);
+  const m = out.match(/Bytes :\s+(\d+)/);
+  return m ? Number(m[1]) : 0;
+}
+
+async function findFiles(dir, files, extra) {
+  const out = await robocopy(dir, files, ['/FP', '/NC', '/NDL', '/NJH', '/NJS', ...extra]);
+  const found = [];
+  for (const line of out.split(/\r?\n/)) {
+    const m = line.match(/^\s*(\d+)\t(.+)$/);
+    if (m) found.push({ path: m[2].trim(), size: Number(m[1]) });
   }
+  await pool(found, 16, async (f) => {
+    try { f.mtime = (await fsp.stat(f.path)).mtimeMs; } catch { f.mtime = 0; }
+  });
+  return found;
 }
 
-async function folderSize(dir, budget) {
-  let total = 0;
-  await walk(dir, (f) => { total += f.size; }, budget);
-  return total;
+async function pool(list, n, fn) {
+  let i = 0;
+  await Promise.all(Array.from({ length: Math.min(n, list.length) }, async () => {
+    while (i < list.length) await fn(list[i++]);
+  }));
 }
 
-async function listFiles(cat) {
+async function listItems(cat) {
   const items = [];
-  const budget = { count: 0 };
   for (const p of cat.paths || []) {
     if (!fs.existsSync(p)) continue;
     if (cat.mode === 'pattern') {
-      await walk(p, async (f) => {
-        if (cat.pattern.test(path.basename(f.path))) items.push(f);
-      }, budget);
+      items.push(...await findFiles(p, [cat.glob], []));
     } else if (cat.mode === 'large') {
-      await walk(p, async (f) => {
-        if (f.size >= cat.minSize) items.push(f);
-      }, budget);
-    } else if (cat.mode === 'stale') {
-      const cutoff = Date.now() - cat.staleDays * 86400000;
+      items.push(...await findFiles(p, [], [`/MIN:${cat.minSize}`]));
+    } else if (cat.mode === 'items') {
       let entries;
       try { entries = await fsp.readdir(p, { withFileTypes: true }); } catch { continue; }
-      for (const e of entries) {
+      await pool(entries, 8, async (e) => {
+        if (e.isSymbolicLink()) return;
         const full = path.join(p, e.name);
         try {
           const st = await fsp.lstat(full);
-          if (st.isSymbolicLink()) continue;
-          if (st.mtimeMs > cutoff && cat.staleDays > 0) continue;
-          const size = st.isDirectory() ? await folderSize(full, budget) : st.size;
-          items.push({ path: full, size, mtime: st.mtimeMs });
+          items.push({ path: full, size: e.isDirectory() ? await folderSize(full) : st.size, mtime: st.mtimeMs });
         } catch { /* skip */ }
-      }
+      });
     }
   }
   return items;
@@ -111,32 +104,31 @@ async function listFiles(cat) {
 
 async function scanCategory(cat) {
   if (cat.mode === 'action') {
-    const size = cat.estimatePath && fs.existsSync(cat.estimatePath)
-      ? fs.statSync(cat.estimatePath).size : 0;
+    const size = cat.estimatePath && fs.existsSync(cat.estimatePath) ? fs.statSync(cat.estimatePath).size : 0;
     return { bytes: size, items: [] };
   }
-  if (cat.review) {
-    const items = (await listFiles(cat)).sort((a, b) => b.size - a.size);
-    return { bytes: items.reduce((s, f) => s + f.size, 0), items };
+  if (cat.mode === 'folder') {
+    let bytes = 0;
+    for (const p of cat.paths) if (fs.existsSync(p)) bytes += await folderSize(p);
+    return { bytes, items: [] };
   }
-  let bytes = 0;
-  const budget = { count: 0 };
-  for (const p of cat.paths || []) {
-    if (fs.existsSync(p)) bytes += await folderSize(p, budget);
-  }
-  return { bytes, items: [] };
+  const items = (await listItems(cat)).sort((a, b) => b.size - a.size);
+  return { bytes: items.reduce((s, f) => s + f.size, 0), items: cat.review ? items : [] };
 }
 
-async function rmrf(target) {
-  try {
-    await fsp.rm(target, { recursive: true, force: true, maxRetries: 2, retryDelay: 100 });
-  } catch { /* locked file: skip */ }
+// Directories go through native `rd`, which is far faster than fs.rm on huge trees.
+function removePath(target) {
+  return new Promise((resolve) => {
+    fs.lstat(target, (err, st) => {
+      if (err) return resolve();
+      if (st.isDirectory()) execFile('cmd', ['/c', 'rd', '/s', '/q', target], { windowsHide: true }, () => resolve());
+      else fs.rm(target, { force: true }, () => resolve());
+    });
+  });
 }
 
 async function cleanCategory(cat, onlyPaths) {
-  const wanted = onlyPaths ? new Set(onlyPaths) : null;
   let freed = 0;
-  const budget = { count: 0 };
 
   if (cat.mode === 'action') {
     return new Promise((resolve) => {
@@ -144,37 +136,29 @@ async function cleanCategory(cat, onlyPaths) {
     });
   }
 
-  const deleteEntry = async (full, size) => {
-    if (wanted && !wanted.has(full)) return;
-    await rmrf(full);
-    freed += size;
-  };
-
-  if (cat.review) {
-    for (const f of await listFiles(cat)) {
-      if (++budget.count % 20 === 0) await yieldLoop();
-      await deleteEntry(f.path, f.size);
+  if (cat.mode === 'folder') {
+    for (const p of cat.paths) {
+      if (!fs.existsSync(p)) continue;
+      let entries;
+      try { entries = await fsp.readdir(p, { withFileTypes: true }); } catch { continue; }
+      await pool(entries, 8, async (e) => {
+        if (e.isSymbolicLink()) return;
+        const full = path.join(p, e.name);
+        const before = e.isDirectory() ? await folderSize(full) : (await fsp.lstat(full).catch(() => ({ size: 0 }))).size;
+        await removePath(full);
+        const left = fs.existsSync(full) ? (e.isDirectory() ? await folderSize(full) : before) : 0;
+        freed += Math.max(0, before - left);
+      });
     }
     return { freed, error: null };
   }
 
-  for (const p of cat.paths || []) {
-    if (!fs.existsSync(p)) continue;
-    let entries;
-    try { entries = await fsp.readdir(p, { withFileTypes: true }); } catch { continue; }
-    for (const e of entries) {
-      if (++budget.count % 20 === 0) await yieldLoop();
-      const full = path.join(p, e.name);
-      try {
-        const st = await fsp.lstat(full);
-        if (st.isSymbolicLink()) continue;
-        if (cat.mode === 'pattern' && !cat.pattern.test(e.name)) continue;
-        const size = st.isDirectory() ? await folderSize(full, budget) : st.size;
-        await rmrf(full);
-        freed += size;
-      } catch { /* skip */ }
-    }
-  }
+  const wanted = onlyPaths ? new Set(onlyPaths) : null;
+  const items = (await listItems(cat)).filter((i) => !wanted || wanted.has(i.path));
+  await pool(items, 8, async (i) => {
+    await removePath(i.path);
+    if (!fs.existsSync(i.path)) freed += i.size;
+  });
   return { freed, error: null };
 }
 
@@ -184,10 +168,7 @@ async function cleanCategory(cat, onlyPaths) {
 function driveInfo() {
   try {
     const st = fs.statfsSync('C:\\');
-    return {
-      total: st.bsize * st.blocks,
-      free: st.bsize * st.bavail,
-    };
+    return { total: st.bsize * st.blocks, free: st.bsize * st.bavail };
   } catch {
     return { total: 0, free: 0 };
   }
@@ -216,12 +197,11 @@ function createWindow() {
   });
 
   const devUrl = process.env.VITE_DEV_SERVER_URL || 'http://localhost:5173';
-  if (app.isPackaged) {
-    win.loadFile(path.join(__dirname, '../../dist/renderer/index.html'));
-  } else {
-    win.loadURL(devUrl);
-  }
+  if (app.isPackaged) win.loadFile(path.join(__dirname, '../../dist/renderer/index.html'));
+  else win.loadURL(devUrl);
 }
+
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 
 app.whenReady().then(() => {
   ipcMain.handle('drive-info', () => driveInfo());
@@ -234,10 +214,10 @@ app.whenReady().then(() => {
   });
   ipcMain.handle('scan-all', async () => {
     const out = {};
-    await Promise.all(CATEGORIES.map(async (cat) => {
+    await pool(CATEGORIES, 6, async (cat) => {
       out[cat.id] = await scanCategory(cat);
       win?.webContents.send('scan-progress', { id: cat.id, result: out[cat.id] });
-    }));
+    });
     return out;
   });
   ipcMain.handle('clean-category', (_e, id, onlyPaths) => {
