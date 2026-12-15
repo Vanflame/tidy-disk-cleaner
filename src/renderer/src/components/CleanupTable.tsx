@@ -25,6 +25,7 @@ export default function CleanupTable({ cats, scans, scanning, done, cleaningId, 
   const rows = useMemo(() => {
     const list = cats
       .filter((c) => (mode === 'all' ? true : mode === 'review' ? c.review : !c.review))
+      .filter((c) => !(mode === 'review' && scans[c.id] && scans[c.id].bytes === 0))
       .filter((c) => c.name.toLowerCase().includes(q.toLowerCase()));
     return list.sort((a, b) => {
       const d = (scans[b.id]?.bytes ?? -1) - (scans[a.id]?.bytes ?? -1);
@@ -64,7 +65,7 @@ export default function CleanupTable({ cats, scans, scanning, done, cleaningId, 
         <span>Item</span><span>Type</span><span className="text-right">Size</span><span>Status</span><span />
       </div>
 
-      {rows.length === 0 && <p className="py-10 text-center text-[13px] text-mute">Nothing matches.</p>}
+      {rows.length === 0 && <p className="py-10 text-center text-[13px] text-mute">{mode === 'review' ? 'Nothing to review — every review category came back empty.' : 'Nothing matches.'}</p>}
 
       {rows.map((c, i) => {
         const res = scans[c.id];

@@ -113,7 +113,7 @@ export default function App() {
   const used = drive ? drive.total - drive.free : 0;
   const usedPct = drive ? Math.round((used / drive.total) * 100) : 0;
   const readySafe = safeCats.filter((c) => (scans[c.id]?.bytes ?? 0) > 0).length;
-  const readyReview = cats.filter((c) => c.review && (scans[c.id]?.items.length ?? 0) > 0).length;
+  const readyReview = cats.filter((c) => c.review && (scans[c.id]?.bytes ?? 0) > 0 && (scans[c.id]?.items.length ?? 0) > 0).length;
 
   const bars = useMemo(
     () => cats
