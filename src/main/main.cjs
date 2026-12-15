@@ -527,7 +527,6 @@ function createWindow() {
   const devUrl = process.env.VITE_DEV_SERVER_URL || 'http://localhost:5173';
   win.on('closed', () => { win = null; });
 
-  const devUrl = process.env.VITE_DEV_SERVER_URL || 'http://localhost:5173';
   if (app.isPackaged) win.loadFile(path.join(__dirname, '../../dist/renderer/index.html'));
   else win.loadURL(devUrl);
 }
