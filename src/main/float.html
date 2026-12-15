@@ -39,16 +39,22 @@
     background: #17171a; border: 1px solid rgba(255,255,255,.09);
     box-shadow: 0 18px 48px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.06);
     padding: 18px; flex-direction: column; gap: 14px;
-    color: #f3f3f5; visibility: hidden;
-    transition: transform .3s cubic-bezier(.22,.9,.3,1), visibility 0s .3s;
+    color: #f3f3f5; visibility: hidden; opacity: .4;
+    transition: transform .42s cubic-bezier(.3,1.45,.4,1), opacity .25s ease-out,
+      visibility 0s .42s;
   }
-  body.docked-right #panel { transform: translateX(103%); border-radius: 16px 0 0 16px; border-right: none; }
-  body.docked-left #panel { transform: translateX(-103%); border-radius: 0 16px 16px 0; border-left: none; }
-  body.docked-top #panel { transform: translateY(-103%); border-radius: 0 0 16px 16px; border-top: none; flex-direction: row; align-items: center; }
-  body.docked-bottom #panel { transform: translateY(103%); border-radius: 16px 16px 0 0; border-bottom: none; flex-direction: row; align-items: center; }
+  /* Hidden panels sit squashed against their edge so they appear to pour out
+     of the sliver with a springy overshoot, not slide in flat. */
+  body.docked-right #panel { transform: translateX(103%) scaleX(.12); transform-origin: right center; border-radius: 16px 0 0 16px; border-right: none; }
+  body.docked-left #panel { transform: translateX(-103%) scaleX(.12); transform-origin: left center; border-radius: 0 16px 16px 0; border-left: none; }
+  body.docked-top #panel { transform: translateY(-103%) scaleY(.15); transform-origin: center top; border-radius: 0 0 16px 16px; border-top: none; flex-direction: row; align-items: center; }
+  body.docked-bottom #panel { transform: translateY(103%) scaleY(.15); transform-origin: center bottom; border-radius: 16px 16px 0 0; border-bottom: none; flex-direction: row; align-items: center; }
   body.free #panel { display: none; }
   /* Must come after the edge rules: same specificity, later declaration wins. */
-  body.expanded #panel { transform: none; visibility: visible; transition: transform .3s cubic-bezier(.22,.9,.3,1); }
+  body.expanded #panel {
+    transform: none; visibility: visible; opacity: 1;
+    transition: transform .42s cubic-bezier(.3,1.45,.4,1), opacity .22s ease-out .08s;
+  }
 
   #panel .head { display: flex; align-items: center; gap: 8px; cursor: grab; }
   #panel .head:active { cursor: grabbing; }

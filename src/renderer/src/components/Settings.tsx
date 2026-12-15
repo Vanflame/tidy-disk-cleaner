@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Bell, Clock, Loader2, Zap } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Bell, Check, ChevronDown, Clock, Loader2, Zap } from 'lucide-react';
 import type { CleanerSettings } from '../api.d';
 import { fmt } from '../lib';
 
@@ -25,6 +25,49 @@ function Row({ icon: Icon, title, desc, children }: { icon: typeof Zap; title: s
         <p className="mt-0.5 text-[12px] text-mute">{desc}</p>
       </div>
       {children}
+    </div>
+  );
+}
+
+const EDGE_OPTS = [
+  ['right', 'Right edge'], ['left', 'Left edge'],
+  ['top', 'Top edge'], ['bottom', 'Bottom edge'],
+  ['floating', 'Float anywhere'],
+] as const;
+
+function EdgeSelect({ value, onChange }: { value: CleanerSettings['floatEdge']; onChange: (v: CleanerSettings['floatEdge']) => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const close = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, []);
+  return (
+    <div ref={ref} className="relative">
+      <button
+        onClick={() => setOpen((o) => !o)}
+        className="flex items-center gap-2 rounded-full border border-line bg-white/[0.04] px-3.5 py-1.5 text-[13px] text-ink transition-colors hover:bg-white/[0.07]"
+      >
+        {EDGE_OPTS.find((o) => o[0] === value)?.[1] ?? 'Right edge'}
+        <ChevronDown size={14} className={`text-mute transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <div className="absolute right-0 top-[calc(100%+6px)] z-50 w-44 overflow-hidden rounded-2xl border border-line bg-[#1d1d22] p-1 shadow-2xl">
+          {EDGE_OPTS.map(([v, l]) => (
+            <button
+              key={v}
+              onClick={() => { onChange(v); setOpen(false); }}
+              className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[13px] transition-colors ${
+                v === value ? 'bg-lime/10 text-lime' : 'text-soft hover:bg-white/[0.05] hover:text-ink'
+              }`}
+            >
+              {l}
+              {v === value && <Check size={13} />}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -67,17 +110,7 @@ export default function Settings({ onToast }: { onToast: (t: string) => void }) 
       {s.floatingButton && (
         <div className="flex items-center justify-end gap-3 border-b border-line py-3 last:border-0">
           <span className="text-[12px] text-mute">Button position</span>
-          <select
-            value={s.floatEdge}
-            onChange={(e) => patch({ floatEdge: e.target.value as CleanerSettings['floatEdge'] })}
-            className="rounded-full border border-line bg-white/[0.04] px-3 py-1.5 text-[13px] text-ink outline-none"
-          >
-            <option value="right">Right edge</option>
-            <option value="left">Left edge</option>
-            <option value="top">Top edge</option>
-            <option value="bottom">Bottom edge</option>
-            <option value="floating">Float anywhere</option>
-          </select>
+          <EdgeSelect value={s.floatEdge} onChange={(v) => patch({ floatEdge: v })} />
         </div>
       )}
 
