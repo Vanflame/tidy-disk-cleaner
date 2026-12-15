@@ -1,189 +1,211 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CheckCircle2, Loader2, RefreshCw } from 'lucide-react';
 import type { CategoryMeta, ScanResult } from './api.d';
+import { fmt, fmtParts, SHORT } from './lib';
+import Sidebar, { type View } from './components/Sidebar';
+import { BarChart, Donut } from './components/Charts';
+import CleanupTable from './components/CleanupTable';
 import ReviewModal from './components/ReviewModal';
 
-function fmt(bytes: number) {
-  if (bytes >= 1e9) return (bytes / 1e9).toFixed(2) + ' GB';
-  if (bytes >= 1e6) return (bytes / 1e6).toFixed(0) + ' MB';
-  return (bytes / 1e3).toFixed(0) + ' KB';
+interface LogEntry { at: number; text: string; bytes: number }
+
+function Tile({ label, bytes, pill, tone, delay }: { label: string; bytes: number; pill?: string; tone?: 'good' | 'bad' | 'warn' | 'mute'; delay: number }) {
+  const [n, u] = fmtParts(bytes);
+  return (
+    <div className="tile rise p-4" style={{ animationDelay: `${delay}ms` }}>
+      <p className="text-[12px] text-mute">{label}</p>
+      <div className="mt-2 flex items-center gap-2.5">
+        <span className="text-[26px] font-light leading-none tracking-tight tabular-nums">
+          {n}<span className="ml-1 text-[14px] text-mute">{u}</span>
+        </span>
+        {pill && <span className={`pill pill-${tone ?? 'mute'}`}>{pill}</span>}
+      </div>
+    </div>
+  );
 }
 
 export default function App() {
+  const [view, setView] = useState<View>('overview');
   const [drive, setDrive] = useState<{ total: number; free: number } | null>(null);
   const [cats, setCats] = useState<CategoryMeta[]>([]);
   const [scans, setScans] = useState<Record<string, ScanResult>>({});
   const [scanning, setScanning] = useState(false);
-  const [cleaning, setCleaning] = useState<string | null>(null);
+  const [cleaningId, setCleaningId] = useState<string | null>(null);
+  const [bulk, setBulk] = useState(false);
   const [reviewCat, setReviewCat] = useState<CategoryMeta | null>(null);
-  const [log, setLog] = useState<string[]>([]);
+  const [log, setLog] = useState<LogEntry[]>([]);
+  const [freedTotal, setFreedTotal] = useState(0);
+  const [toast, setToast] = useState<string | null>(null);
+  const started = useRef(false);
 
-  const refresh = useCallback(async () => {
-    setDrive(await window.cleaner.driveInfo());
-  }, []);
+  const refreshDrive = useCallback(async () => setDrive(await window.cleaner.driveInfo()), []);
 
   const scanAll = useCallback(async () => {
     setScanning(true);
     setScans({});
     try {
-      const results = await window.cleaner.scanAll();
-      setScans(results);
+      setScans(await window.cleaner.scanAll());
     } finally {
       setScanning(false);
-      refresh();
+      refreshDrive();
     }
-  }, [refresh]);
+  }, [refreshDrive]);
 
   useEffect(() => {
     window.cleaner.listCategories().then(setCats);
-    refresh();
-    const off = window.cleaner.onScanProgress(({ id, result }) =>
-      setScans((s) => ({ ...s, [id]: result }))
-    );
+    refreshDrive();
+    const off = window.cleaner.onScanProgress(({ id, result }) => setScans((s) => ({ ...s, [id]: result })));
+    if (!started.current) { started.current = true; scanAll(); }
     return off;
-  }, [refresh]);
+  }, [refreshDrive, scanAll]);
 
-  const pushLog = (msg: string) => setLog((l) => [msg, ...l].slice(0, 30));
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 3200);
+    return () => clearTimeout(t);
+  }, [toast]);
 
   const clean = async (cat: CategoryMeta, onlyPaths?: string[]) => {
-    setCleaning(cat.id);
+    setCleaningId(cat.id);
     try {
       const res = await window.cleaner.cleanCategory(cat.id, onlyPaths);
-      pushLog(`${cat.name}: freed ${fmt(res.freed)}${res.error ? ' (partial: ' + res.error + ')' : ''}`);
+      setFreedTotal((t) => t + res.freed);
+      setLog((l) => [{ at: Date.now(), text: cat.name, bytes: res.freed }, ...l].slice(0, 60));
+      setToast(`${cat.name}: freed ${fmt(res.freed)}`);
       const rescan = await window.cleaner.scanCategory(cat.id);
       setScans((s) => ({ ...s, [cat.id]: rescan }));
-      await refresh();
+      await refreshDrive();
     } finally {
-      setCleaning(null);
+      setCleaningId(null);
     }
   };
 
+  const safeCats = useMemo(() => cats.filter((c) => !c.review), [cats]);
+  const safeBytes = safeCats.reduce((s, c) => s + (scans[c.id]?.bytes ?? 0), 0);
+  const reviewBytes = cats.filter((c) => c.review).reduce((s, c) => s + (scans[c.id]?.bytes ?? 0), 0);
+
   const cleanAllSafe = async () => {
-    for (const cat of cats) {
-      if (cat.review) continue;
-      if (!scans[cat.id] || scans[cat.id].bytes === 0) continue;
-      await clean(cat);
-    }
+    setBulk(true);
+    try {
+      for (const c of safeCats) if ((scans[c.id]?.bytes ?? 0) > 0) await clean(c);
+    } finally { setBulk(false); }
   };
 
   const used = drive ? drive.total - drive.free : 0;
-  const pct = drive ? Math.round((used / drive.total) * 100) : 0;
-  const totalReclaimable = useMemo(
-    () => Object.values(scans).reduce((s, r) => s + r.bytes, 0),
-    [scans]
+  const usedPct = drive ? Math.round((used / drive.total) * 100) : 0;
+  const readySafe = safeCats.filter((c) => (scans[c.id]?.bytes ?? 0) > 0).length;
+  const readyReview = cats.filter((c) => c.review && (scans[c.id]?.items.length ?? 0) > 0).length;
+
+  const bars = useMemo(
+    () => cats
+      .map((c) => ({ id: c.id, label: SHORT[c.id] ?? c.name, bytes: scans[c.id]?.bytes ?? 0 }))
+      .sort((a, b) => b.bytes - a.bytes)
+      .slice(0, 8),
+    [cats, scans]
   );
 
+  const reclaimable = safeBytes + reviewBytes;
+  const slices = drive ? [
+    { label: 'In use', value: Math.max(0, used - reclaimable), color: '#3b3b44' },
+    { label: 'Reclaimable', value: reclaimable, color: '#b8e830' },
+    { label: 'Free', value: drive.free, color: '#c68cf8' },
+  ] : [];
+
+  const table = (lock?: 'safe' | 'review') => (
+    <CleanupTable
+      cats={cats} scans={scans} scanning={scanning} cleaningId={cleaningId} lock={lock}
+      onClean={(c) => clean(c)} onReview={setReviewCat}
+    />
+  );
+
+  const titles: Record<View, string> = { overview: 'Overview', cleanup: 'Safe cleanup', review: 'Needs review', activity: 'Activity' };
+
   return (
-    <div className="mx-auto flex h-screen max-w-5xl flex-col gap-5 overflow-y-auto p-6">
-      {/* Drive gauge */}
-      <section className="rounded-2xl border border-white/10 bg-[#12161e] p-6">
-        <div className="flex items-end justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold">Disk Cleaner</h1>
-            <p className="mt-1 text-sm text-slate-400">
-              {drive
-                ? `${fmt(drive.free)} free of ${fmt(drive.total)} on C:`
-                : 'Reading drive...'}
-            </p>
+    <div className="flex h-full">
+      <Sidebar
+        view={view} onView={setView}
+        safeBytes={fmt(safeBytes)} canClean={safeBytes > 0} busy={bulk} onCleanAll={cleanAllSafe}
+        counts={{ cleanup: readySafe, review: readyReview }}
+      />
+
+      <main className="flex min-w-0 flex-1 flex-col">
+        <header className="drag flex h-[72px] shrink-0 items-center justify-between pl-8 pr-[160px]">
+          <h1 className="text-[28px] font-light tracking-tight">{titles[view]}</h1>
+          <div className="no-drag flex items-center gap-2.5">
+            <span className="pill pill-mute !h-9 !px-4 !text-[12px]">
+              C: <b className="mx-1.5 font-medium text-ink">{drive ? fmt(drive.free) : '...'}</b> free
+            </span>
+            <button className="btn btn-ghost" onClick={scanAll} disabled={scanning || bulk}>
+              <RefreshCw size={14} className={scanning ? 'spin' : ''} />
+              {scanning ? 'Scanning' : 'Rescan'}
+            </button>
           </div>
-          {totalReclaimable > 0 && (
-            <p className="text-sm text-emerald-400">
-              {fmt(totalReclaimable)} reclaimable
-            </p>
-          )}
-        </div>
-        <div className="mt-4 h-3 overflow-hidden rounded-full bg-white/10">
-          <div
-            className={`h-full rounded-full transition-all ${pct > 90 ? 'bg-red-500' : pct > 75 ? 'bg-amber-500' : 'bg-emerald-500'}`}
-            style={{ width: `${pct}%` }}
-          />
-        </div>
-        <div className="mt-4 flex gap-3">
-          <button
-            onClick={scanAll}
-            disabled={scanning}
-            className="rounded-xl bg-sky-600 px-5 py-2 text-sm font-medium hover:bg-sky-500 disabled:opacity-40"
-          >
-            {scanning ? 'Scanning...' : 'Scan all'}
-          </button>
-          <button
-            onClick={cleanAllSafe}
-            disabled={scanning || cleaning !== null}
-            className="rounded-xl bg-emerald-600 px-5 py-2 text-sm font-medium hover:bg-emerald-500 disabled:opacity-40"
-          >
-            Clean all safe items
-          </button>
-        </div>
-      </section>
+        </header>
 
-      {/* Category cards */}
-      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {cats.map((cat) => {
-          const res = scans[cat.id];
-          const busy = cleaning === cat.id;
-          return (
-            <div
-              key={cat.id}
-              className="flex flex-col rounded-2xl border border-white/10 bg-[#12161e] p-4"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <p className="text-sm font-medium leading-tight">{cat.name}</p>
-                <span
-                  className={`shrink-0 rounded-md px-2 py-0.5 font-mono text-xs ${
-                    res && res.bytes > 1e8
-                      ? 'bg-amber-500/15 text-amber-300'
-                      : 'bg-white/5 text-slate-400'
-                  }`}
-                >
-                  {res ? fmt(res.bytes) : scanning ? '...' : '—'}
-                </span>
-              </div>
-              <div className="mt-auto flex gap-2 pt-3">
-                {cat.review ? (
-                  <button
-                    onClick={() => res && res.items.length > 0 && setReviewCat(cat)}
-                    disabled={!res || res.items.length === 0}
-                    className="flex-1 rounded-lg border border-white/10 px-3 py-1.5 text-xs text-slate-300 hover:bg-white/5 disabled:opacity-40"
-                  >
-                    Review ({res?.items.length ?? 0})
-                  </button>
-                ) : (
-                  <button
-                    onClick={() => clean(cat)}
-                    disabled={!res || res.bytes === 0 || busy || scanning}
-                    className="flex-1 rounded-lg border border-white/10 px-3 py-1.5 text-xs text-slate-300 hover:bg-white/5 disabled:opacity-40"
-                  >
-                    {busy ? 'Cleaning...' : 'Clean'}
-                  </button>
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </section>
+        <div className="flex-1 overflow-y-auto px-8 pb-8">
+          <div className="mx-auto flex max-w-[1080px] flex-col gap-5">
+            {view === 'overview' && (
+              <>
+                <div className="grid grid-cols-4 gap-4">
+                  <Tile delay={0} label="Free space" bytes={drive?.free ?? 0} pill={drive ? `${100 - usedPct}%` : undefined} tone={usedPct > 90 ? 'bad' : 'good'} />
+                  <Tile delay={40} label="Used" bytes={used} pill={drive ? `${usedPct}%` : undefined} tone={usedPct > 90 ? 'bad' : 'mute'} />
+                  <Tile delay={80} label="Reclaimable" bytes={reclaimable} pill={scanning ? 'scanning' : `${readySafe + readyReview} items`} tone="warn" />
+                  <Tile delay={120} label="Freed this session" bytes={freedTotal} pill={freedTotal > 0 ? 'done' : undefined} tone="good" />
+                </div>
 
-      {/* Activity log */}
-      {log.length > 0 && (
-        <section className="rounded-2xl border border-white/10 bg-[#12161e] p-4">
-          <p className="mb-2 text-xs font-medium uppercase tracking-wider text-slate-500">Activity</p>
-          <ul className="space-y-1 text-sm text-slate-400">
-            {log.map((l, i) => (
-              <li key={i} className="font-mono text-xs">{l}</li>
-            ))}
-          </ul>
-        </section>
-      )}
+                <div className="grid grid-cols-[minmax(0,1fr)_320px] gap-5">
+                  <section className="panel rise p-6" style={{ animationDelay: '120ms' }}>
+                    <div className="mb-5 flex items-center justify-between">
+                      <h2 className="text-[22px] font-light tracking-tight">Where the space is</h2>
+                      <span className="pill pill-good">Top {bars.length}</span>
+                    </div>
+                    {cats.length > 0 && <BarChart data={bars} />}
+                  </section>
+                  <section className="panel rise p-6" style={{ animationDelay: '160ms' }}>
+                    <h2 className="mb-5 text-[22px] font-light tracking-tight">Drive C:</h2>
+                    {drive && <Donut slices={slices} center={`${usedPct}%`} sub={`${fmt(used)} used`} />}
+                  </section>
+                </div>
+                {table()}
+              </>
+            )}
+
+            {view === 'cleanup' && table('safe')}
+            {view === 'review' && table('review')}
+
+            {view === 'activity' && (
+              <section className="panel p-6">
+                <h2 className="mb-3 text-[22px] font-light tracking-tight">Recent cleanups</h2>
+                {log.length === 0 && <p className="py-10 text-center text-[13px] text-mute">Nothing cleaned yet this session.</p>}
+                {log.map((l, i) => (
+                  <div key={i} className="row rise !grid-cols-[28px_minmax(0,1fr)_100px_90px]">
+                    <CheckCircle2 size={18} className="text-lime" />
+                    <span className="truncate text-[14px]">{l.text}</span>
+                    <span className="text-right text-[14px] tabular-nums">{fmt(l.bytes)}</span>
+                    <span className="text-right text-[12px] text-mute">{new Date(l.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                  </div>
+                ))}
+              </section>
+            )}
+          </div>
+        </div>
+      </main>
 
       {reviewCat && (
         <ReviewModal
           title={reviewCat.name}
           items={scans[reviewCat.id]?.items ?? []}
-          cleaning={cleaning === reviewCat.id}
+          cleaning={cleaningId === reviewCat.id}
           onClose={() => setReviewCat(null)}
-          onClean={async (paths) => {
-            await clean(reviewCat, paths);
-            setReviewCat(null);
-          }}
+          onClean={async (paths) => { await clean(reviewCat, paths); setReviewCat(null); }}
         />
+      )}
+
+      {toast && (
+        <div className="toast fixed bottom-6 right-6 z-[60] flex items-center gap-2.5 rounded-2xl border border-line bg-[#1d1d22] px-4 py-3 text-[13px] shadow-2xl">
+          {cleaningId ? <Loader2 size={16} className="spin text-lime" /> : <CheckCircle2 size={16} className="text-lime" />}
+          {toast}
+        </div>
       )}
     </div>
   );

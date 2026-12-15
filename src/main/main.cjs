@@ -43,7 +43,7 @@ const CATEGORIES = [
 // Async filesystem helpers — yield periodically so the window stays responsive
 // ---------------------------------------------------------------------------
 async function walk(dir, visit, budget) {
-  let stack = [dir];
+  const stack = [dir];
   while (stack.length) {
     const current = stack.pop();
     let entries;
@@ -52,18 +52,21 @@ async function walk(dir, visit, budget) {
     } catch {
       continue;
     }
+    const files = [];
     for (const e of entries) {
-      if (++budget.count % 200 === 0) await yieldLoop();
+      if (e.isSymbolicLink()) continue; // never follow junctions/symlinks
       const full = path.join(current, e.name);
-      try {
-        const st = await fsp.lstat(full);
-        if (st.isSymbolicLink()) continue; // never follow junctions/symlinks
-        if (st.isDirectory()) {
-          stack.push(full);
-        } else if (st.isFile()) {
-          await visit({ path: full, size: st.size, mtime: st.mtimeMs });
-        }
-      } catch { /* locked / access denied */ }
+      if (e.isDirectory()) stack.push(full);
+      else if (e.isFile()) files.push(full);
+    }
+    for (let i = 0; i < files.length; i += 64) {
+      const stats = await Promise.all(
+        files.slice(i, i + 64).map((f) => fsp.lstat(f).then((st) => ({ f, st }), () => null))
+      );
+      for (const s of stats) {
+        if (s) await visit({ path: s.f, size: s.st.size, mtime: s.st.mtimeMs });
+      }
+      if (++budget.count % 8 === 0) await yieldLoop();
     }
   }
 }
@@ -201,8 +204,10 @@ function createWindow() {
     height: 780,
     minWidth: 900,
     minHeight: 600,
-    backgroundColor: '#0b0e13',
+    backgroundColor: '#111113',
     autoHideMenuBar: true,
+    titleBarStyle: 'hidden',
+    titleBarOverlay: { color: '#111113', symbolColor: '#9a9aa5', height: 48 },
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -229,10 +234,10 @@ app.whenReady().then(() => {
   });
   ipcMain.handle('scan-all', async () => {
     const out = {};
-    for (const cat of CATEGORIES) {
+    await Promise.all(CATEGORIES.map(async (cat) => {
       out[cat.id] = await scanCategory(cat);
       win?.webContents.send('scan-progress', { id: cat.id, result: out[cat.id] });
-    }
+    }));
     return out;
   });
   ipcMain.handle('clean-category', (_e, id, onlyPaths) => {

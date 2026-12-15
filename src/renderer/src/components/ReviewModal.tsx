@@ -1,11 +1,7 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { Check, Loader2, X } from 'lucide-react';
 import type { FileItem } from '../api.d';
-
-function fmt(bytes: number) {
-  if (bytes >= 1e9) return (bytes / 1e9).toFixed(2) + ' GB';
-  if (bytes >= 1e6) return (bytes / 1e6).toFixed(0) + ' MB';
-  return (bytes / 1e3).toFixed(0) + ' KB';
-}
+import { fmt } from '../lib';
 
 interface Props {
   title: string;
@@ -16,58 +12,61 @@ interface Props {
 }
 
 export default function ReviewModal({ title, items, onClose, onClean, cleaning }: Props) {
-  const [checked, setChecked] = useState<Set<string>>(() => new Set(items.map((i) => i.path)));
+  const [checked, setChecked] = useState<Set<string>>(() => new Set());
   const toggle = (p: string) => {
     const next = new Set(checked);
-    if (next.has(p)) next.delete(p); else next.add(p);
+    next.has(p) ? next.delete(p) : next.add(p);
     setChecked(next);
   };
+  const total = useMemo(() => items.reduce((s, i) => s + i.size, 0), [items]);
   const selSize = items.filter((i) => checked.has(i.path)).reduce((s, i) => s + i.size, 0);
+  const allOn = checked.size === items.length && items.length > 0;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-8" onClick={onClose}>
-      <div
-        className="flex max-h-full w-full max-w-3xl flex-col rounded-2xl border border-white/10 bg-[#12161e] p-5"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-lg font-semibold">{title}</h2>
-          <button onClick={onClose} className="rounded-lg px-3 py-1 text-sm text-slate-400 hover:bg-white/10">
-            Close
+    <div className="fade fixed inset-0 z-50 grid place-items-center bg-black/60 p-8 backdrop-blur-[3px]" onClick={onClose}>
+      <div role="dialog" aria-label={title} className="panel pop flex max-h-full w-full max-w-[760px] flex-col p-6" onClick={(e) => e.stopPropagation()}>
+        <div className="mb-4 flex items-start justify-between">
+          <div>
+            <h2 className="text-[22px] font-light tracking-tight">{title}</h2>
+            <p className="mt-1 text-[13px] text-mute">{items.length} items, {fmt(total)}. Nothing is selected by default.</p>
+          </div>
+          <button className="btn btn-ghost !h-9 !w-9 !p-0" onClick={onClose} aria-label="Close"><X size={16} /></button>
+        </div>
+
+        <div className="mb-2 flex items-center justify-between px-2">
+          <button className="chip !h-7" onClick={() => setChecked(allOn ? new Set() : new Set(items.map((i) => i.path)))}>
+            {allOn ? 'Select none' : 'Select all'}
           </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto rounded-xl border border-white/5">
-          {items.length === 0 && <p className="p-4 text-sm text-slate-500">Nothing found.</p>}
-          {items.map((i) => (
-            <label
-              key={i.path}
-              className="flex cursor-pointer items-center gap-3 border-b border-white/5 px-3 py-2 text-sm hover:bg-white/5"
-            >
-              <input
-                type="checkbox"
-                checked={checked.has(i.path)}
-                onChange={() => toggle(i.path)}
-                className="h-4 w-4 accent-emerald-500"
-              />
-              <span className="w-20 shrink-0 text-right font-mono text-slate-300">{fmt(i.size)}</span>
-              <span className="min-w-0 flex-1 truncate text-slate-400" title={i.path}>{i.path}</span>
-              <span className="shrink-0 text-xs text-slate-600">
-                {new Date(i.mtime).toLocaleDateString()}
-              </span>
-            </label>
-          ))}
+
+        <div className="min-h-0 flex-1 overflow-y-auto rounded-2xl border border-line">
+          {items.map((i) => {
+            const on = checked.has(i.path);
+            return (
+              <button
+                key={i.path}
+                onClick={() => toggle(i.path)}
+                className="flex w-full cursor-pointer items-center gap-3 border-b border-line px-4 py-3 text-left transition-colors last:border-0 hover:bg-white/[0.03]"
+              >
+                <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-md border transition-colors duration-150 ${on ? 'border-lime bg-lime text-[#121408]' : 'border-white/20'}`}>
+                  {on && <Check size={13} strokeWidth={3} />}
+                </span>
+                <span className="w-20 shrink-0 text-right text-[13px] tabular-nums text-ink">{fmt(i.size)}</span>
+                <span className="min-w-0 flex-1 truncate text-[13px] text-mute" title={i.path}>{i.path}</span>
+                <span className="shrink-0 text-[11px] text-mute">{new Date(i.mtime).toLocaleDateString()}</span>
+              </button>
+            );
+          })}
         </div>
-        <div className="mt-4 flex items-center justify-between">
-          <span className="text-sm text-slate-400">
-            {checked.size} selected &middot; {fmt(selSize)}
-          </span>
-          <button
-            disabled={checked.size === 0 || cleaning}
-            onClick={() => onClean([...checked])}
-            className="rounded-xl bg-emerald-600 px-5 py-2 text-sm font-medium hover:bg-emerald-500 disabled:opacity-40"
-          >
-            {cleaning ? 'Cleaning...' : 'Delete selected'}
-          </button>
+
+        <div className="mt-5 flex items-center justify-between">
+          <span className="text-[13px] text-mute tabular-nums">{checked.size} selected, {fmt(selSize)}</span>
+          <div className="flex gap-2">
+            <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
+            <button className="btn btn-danger" disabled={checked.size === 0 || cleaning} onClick={() => onClean([...checked])}>
+              {cleaning ? <><Loader2 size={14} className="spin" /> Deleting</> : 'Delete selected'}
+            </button>
+          </div>
         </div>
       </div>
     </div>
