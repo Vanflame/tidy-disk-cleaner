@@ -20,7 +20,7 @@ const LOCALAPPDATA = process.env.LOCALAPPDATA || path.join(HOME, 'AppData', 'Loc
 const CATEGORIES = [
   { id: 'temp-user',    name: 'User Temp files',               paths: [path.join(LOCALAPPDATA, 'Temp')], mode: 'folder',  review: false },
   { id: 'temp-win',     name: 'Windows Temp files',            paths: ['C:\\Windows\\Temp'],             mode: 'folder',  review: false, admin: true },
-  { id: 'winupdate',    name: 'Windows Update cache',          paths: ['C:\\Windows\\SoftwareDistribution\\Download'], mode: 'folder', review: false },
+  { id: 'winupdate',    name: 'Windows Update cache',          paths: ['C:\\Windows\\SoftwareDistribution\\Download'], mode: 'folder', review: false, admin: true, services: ['wuauserv', 'bits'] },
   { id: 'recycle',      name: 'Recycle Bin',                   paths: ['C:\\$Recycle.Bin'],              mode: 'folder',  review: false },
   { id: 'edge-activity',name: 'Edge activity DBs (bloat fix)', paths: [path.join(LOCALAPPDATA, 'Microsoft', 'Edge', 'User Data')], mode: 'pattern', glob: 'ExtensionActivityEdge*', review: false },
   { id: 'edge-dumps',   name: 'Edge crash dumps',              paths: [path.join(LOCALAPPDATA, 'Microsoft', 'Edge', 'User Data', 'Crashpad', 'reports')], mode: 'folder', review: false },
@@ -159,7 +159,15 @@ async function cleanCategory(cat, onlyPaths) {
     for (const p of cat.paths) if (fs.existsSync(p)) remaining += await folderSize(p);
     if (remaining > 0 && cat.admin) {
       const bat = path.join(app.getPath('temp'), 'tidy-clean.bat');
-      await fsp.writeFile(bat, cat.paths.filter((p) => fs.existsSync(p)).map((p) => `rd /s /q "${p}"`).join('\r\n'));
+      const steps = [];
+      for (const s of cat.services || []) steps.push(`net stop ${s} /y`);
+      for (const p of cat.paths.filter((p) => fs.existsSync(p))) {
+        // TrustedInstaller-owned folders (e.g. $WINDOWS.~BT) deny even admins;
+        // take ownership and grant the Administrators group before rd.
+        steps.push(`takeown /f "${p}" /r /d y`, `icacls "${p}" /grant *S-1-5-32-544:F /t`, `rd /s /q "${p}"`);
+      }
+      for (const s of cat.services || []) steps.push(`net start ${s}`);
+      await fsp.writeFile(bat, steps.join('\r\n'));
       await new Promise((r) =>
         execFile('powershell.exe', ['-NoProfile', '-Command', `Start-Process cmd -Verb RunAs -Wait -ArgumentList '/c "${bat}"'`], () => r()));
       let left = 0;
