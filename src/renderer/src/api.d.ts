@@ -44,6 +44,10 @@ declare global {
       getSettings: () => Promise<CleanerSettings>;
       setSettings: (patch: Partial<CleanerSettings>) => Promise<CleanerSettings>;
       quickClean: () => Promise<{ freed: number }>;
+      pro?: {
+        invoke: <T = unknown>(name: string, payload?: unknown) => Promise<T>;
+        on: (cb: (data: any) => void) => () => void;
+      };
       onQuickCleanDone: (cb: (freed: number) => void) => () => void;
     };
   }

@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react';
-import { Activity, LayoutGrid, Settings2, ShieldAlert, Sparkles } from 'lucide-react';
+import { Activity, LayoutGrid, ScanSearch, Settings2, ShieldAlert, Sparkles } from 'lucide-react';
 import logo from '../assets/logo.png';
 import type { LucideIcon } from 'lucide-react';
 
-export type View = 'overview' | 'cleanup' | 'review' | 'activity' | 'settings';
+export type View = 'overview' | 'cleanup' | 'review' | 'activity' | 'settings' | 'deepscan';
 
 const NAV: { id: View; label: string; icon: LucideIcon }[] = [
   { id: 'overview', label: 'Overview', icon: LayoutGrid },
   { id: 'cleanup', label: 'Safe cleanup', icon: Sparkles },
   { id: 'review', label: 'Needs review', icon: ShieldAlert },
+  { id: 'deepscan', label: 'Deep scan', icon: ScanSearch },
   { id: 'activity', label: 'Activity', icon: Activity },
   { id: 'settings', label: 'Automation', icon: Settings2 },
 ];
@@ -39,6 +40,7 @@ export default function Sidebar({ view, onView, safeBytes, canClean, busy, onCle
             <Icon size={18} strokeWidth={1.8} />
             <span className="flex-1 text-left">{label}</span>
             {!!counts[id] && <span className="pill pill-mute">{counts[id]}</span>}
+            {id === 'deepscan' && <span className="pill pill-good">Pro</span>}
           </button>
         ))}
       </nav>

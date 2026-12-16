@@ -16,6 +16,15 @@ contextBridge.exposeInMainWorld('cleaner', {
   getVersion: () => ipcRenderer.invoke('app-version'),
   getSettings: () => ipcRenderer.invoke('get-settings'),
   setSettings: (patch) => ipcRenderer.invoke('set-settings', patch),
+  // Add-on bridge: only 'pro:' channels are reachable.
+  pro: {
+    invoke: (name, payload) => ipcRenderer.invoke(`pro:${name}`, payload),
+    on: (cb) => {
+      const handler = (_e, data) => cb(data);
+      ipcRenderer.on('pro:event', handler);
+      return () => ipcRenderer.removeListener('pro:event', handler);
+    },
+  },
   quickClean: () => ipcRenderer.invoke('quick-clean'),
   onQuickCleanDone: (cb) => {
     const handler = (_e, freed) => cb(freed);

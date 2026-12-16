@@ -1,4 +1,6 @@
 @import 'tailwindcss';
+/* classes used by the optional add-on screen; ignored when that folder is absent */
+@source '../../../../tidy-pro/ui';
 
 @theme {
   --font-sans: 'Inter Variable', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;

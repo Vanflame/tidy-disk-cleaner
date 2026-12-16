@@ -8,6 +8,7 @@ import CleanupTable from './components/CleanupTable';
 import ScanBar from './components/ScanBar';
 import ReviewModal from './components/ReviewModal';
 import Settings from './components/Settings';
+import DeepScan from '@pro-ui';
 
 interface LogEntry { at: number; text: string; bytes: number }
 
@@ -137,7 +138,7 @@ export default function App() {
     />
   );
 
-  const titles: Record<View, string> = { overview: 'Overview', cleanup: 'Safe cleanup', review: 'Needs review', activity: 'Activity', settings: 'Automation' };
+  const titles: Record<View, string> = { overview: 'Overview', cleanup: 'Safe cleanup', review: 'Needs review', activity: 'Activity', settings: 'Automation', deepscan: 'Deep scan' };
 
   return (
     <div className="flex h-full">
@@ -159,7 +160,7 @@ export default function App() {
 
         <div className="flex-1 overflow-y-auto px-8 pb-8">
           <div className="mx-auto flex max-w-[1080px] flex-col gap-5">
-            {view !== 'activity' && view !== 'settings' && (
+            {view !== 'activity' && view !== 'settings' && view !== 'deepscan' && (
               <ScanBar
                 scanning={scanning} done={done.size} total={cats.length} lastScan={lastScan}
                 waiting={cats.filter((c) => !done.has(c.id)).map((c) => c.name)}
@@ -195,6 +196,8 @@ export default function App() {
             {view === 'cleanup' && table('safe')}
             {view === 'review' && table('review')}
             {view === 'settings' && <Settings onToast={setToast} />}
+            {/* stays mounted so a scan and its results survive switching views */}
+            <div hidden={view !== 'deepscan'}><DeepScan /></div>
 
             {view === 'activity' && (
               <section className="panel p-6">

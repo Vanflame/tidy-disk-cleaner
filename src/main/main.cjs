@@ -1,4 +1,5 @@
-const { app, BrowserWindow, ipcMain, shell, Notification, screen, Menu, Tray, nativeImage } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, Notification, screen, Menu, Tray, nativeImage } = require('electron');
+const { loadAddon } = require('./pro-host.cjs');
 const { execFile } = require('child_process');
 const fs = require('fs');
 const fsp = require('fs/promises');
@@ -552,6 +553,7 @@ function createWindow() {
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 
 app.whenReady().then(() => {
+  loadAddon({ app, ipcMain, dialog, shell, nativeImage, getWindow: () => win });
   ipcMain.handle('drive-info', () => driveInfo());
   ipcMain.handle('list-categories', () =>
     CATEGORIES.map(({ id, name, review, mode }) => ({ id, name, review, mode }))
