@@ -91,7 +91,7 @@ export default function App() {
       const res = await window.cleaner.cleanCategory(cat.id, onlyPaths);
       setFreedTotal((t) => t + res.freed);
       setLog((l) => [{ at: Date.now(), text: cat.name, bytes: res.freed }, ...l].slice(0, 60));
-      setToast(`${cat.name}: freed ${fmt(res.freed)}`);
+      setToast(res.error ? `${cat.name}: ${res.error}` : `${cat.name}: freed ${fmt(res.freed)}`);
       const rescan = await window.cleaner.scanCategory(cat.id);
       setScans((s) => ({ ...s, [cat.id]: rescan }));
       await refreshDrive();

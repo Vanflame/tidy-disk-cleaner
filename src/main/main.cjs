@@ -19,7 +19,7 @@ const LOCALAPPDATA = process.env.LOCALAPPDATA || path.join(HOME, 'AppData', 'Loc
 // ---------------------------------------------------------------------------
 const CATEGORIES = [
   { id: 'temp-user',    name: 'User Temp files',               paths: [path.join(LOCALAPPDATA, 'Temp')], mode: 'folder',  review: false },
-  { id: 'temp-win',     name: 'Windows Temp files',            paths: ['C:\\Windows\\Temp'],             mode: 'folder',  review: false },
+  { id: 'temp-win',     name: 'Windows Temp files',            paths: ['C:\\Windows\\Temp'],             mode: 'folder',  review: false, admin: true },
   { id: 'winupdate',    name: 'Windows Update cache',          paths: ['C:\\Windows\\SoftwareDistribution\\Download'], mode: 'folder', review: false },
   { id: 'recycle',      name: 'Recycle Bin',                   paths: ['C:\\$Recycle.Bin'],              mode: 'folder',  review: false },
   { id: 'edge-activity',name: 'Edge activity DBs (bloat fix)', paths: [path.join(LOCALAPPDATA, 'Microsoft', 'Edge', 'User Data')], mode: 'pattern', glob: 'ExtensionActivityEdge*', review: false },
@@ -30,7 +30,7 @@ const CATEGORIES = [
   { id: 'uv-cache',     name: 'uv cache',                      paths: [path.join(LOCALAPPDATA, 'uv', 'cache')], mode: 'folder', review: false },
   { id: 'gradle-cache', name: 'Gradle cache',                  paths: [path.join(HOME, '.gradle', 'caches')], mode: 'folder', review: false },
   { id: 'dot-cache',    name: 'Generic .cache folder',         paths: [path.join(HOME, '.cache')], mode: 'folder', review: false },
-  { id: 'win-bt',       name: 'Windows upgrade leftovers',     paths: ['C:\\$WINDOWS.~BT', 'C:\\$WINDOWS.~WS'], mode: 'folder', review: false },
+  { id: 'win-bt',       name: 'Windows upgrade leftovers',     paths: ['C:\\$WINDOWS.~BT', 'C:\\$WINDOWS.~WS'], mode: 'folder', review: false, admin: true },
   { id: 'downloads',    name: 'Large Downloads (>300 MB)',     paths: [path.join(HOME, 'Downloads')], mode: 'large', minSize: 300 * 1024 * 1024, review: true },
   { id: 'nst-profiles', name: 'NST agent profiles',            paths: [path.join(HOME, '.nst-agent', 'profiles')], mode: 'items', review: true },
   { id: 'android-avd',  name: 'Android emulator devices',      paths: [path.join(HOME, '.android', 'avd')], mode: 'items', review: true },
@@ -151,7 +151,23 @@ async function cleanCategory(cat, onlyPaths) {
         freed += Math.max(0, before - left);
       });
     }
-    return { freed, error: null };
+
+    // Protected folders (TrustedInstaller-owned, e.g. $WINDOWS.~BT): retry the
+    // delete through an elevated cmd so the user gets a UAC prompt instead of a
+    // silent "freed 0 KB".
+    let remaining = 0;
+    for (const p of cat.paths) if (fs.existsSync(p)) remaining += await folderSize(p);
+    if (remaining > 0 && cat.admin) {
+      const bat = path.join(app.getPath('temp'), 'tidy-clean.bat');
+      await fsp.writeFile(bat, cat.paths.filter((p) => fs.existsSync(p)).map((p) => `rd /s /q "${p}"`).join('\r\n'));
+      await new Promise((r) =>
+        execFile('powershell.exe', ['-NoProfile', '-Command', `Start-Process cmd -Verb RunAs -Wait -ArgumentList '/c "${bat}"'`], () => r()));
+      let left = 0;
+      for (const p of cat.paths) if (fs.existsSync(p)) left += await folderSize(p);
+      freed += Math.max(0, remaining - left);
+      remaining = left;
+    }
+    return { freed, error: remaining > 0 ? 'blocked - needs administrator rights or files are in use' : null };
   }
 
   const wanted = onlyPaths ? new Set(onlyPaths) : null;
